@@ -1,0 +1,52 @@
+# =============================================================================
+# srscucp.yaml — CU-CP configuration for scenario_1ue
+# =============================================================================
+# Part of the 3-node O-RAN split: CU-CP + CU-UP + DU
+#
+# Run with:
+#   sudo <SRSCUCP> -c <path>/scenario_1ue/config/srscucp.yaml
+#
+# Interface bindings:
+#   N2  (NGAP)  : 10.53.1.1 → AMF at 10.53.1.2 (Open5GS Docker, ran_network)
+#   E1AP        : 127.0.20.1  ← CU-UP connects here
+#   F1AP (F1-C) : 127.0.10.1  ← DU connects here
+#   E2          : → 127.0.0.1:36421 (RIC e2term, port-mapped from Docker)
+# =============================================================================
+
+cu_cp:
+  amf:
+    addr: 10.53.1.2               # Open5GS AMF address inside ran_network
+    port: 38412
+    bind_addr: 10.53.1.1          # Host IP on ran_network (gateway)
+    supported_tracking_areas:
+      - tac: 7
+        plmn_list:
+          - plmn: "00101"
+            tai_slice_support_list:
+              - sst: 1
+  inactivity_timer: 7200
+  e1ap:
+    bind_addr: 127.0.20.1         # CU-UP connects here (E1AP)
+  f1ap:
+    bind_addr: 127.0.10.1         # DU connects here (F1AP)
+
+e2:
+  enable_cu_cp_e2: true
+  e2sm_kpm_enabled: true
+  e2sm_rc_enabled: true
+  addr: 127.0.0.1                 # RIC e2term (36421/sctp mapped to host)
+  port: 36421
+
+log:
+  filename: /tmp/cucp.log
+  all_level: warning
+
+pcap:
+  ngap_enable: false
+  ngap_filename: /tmp/cucp_ngap.pcap
+  f1ap_enable: false
+  f1ap_filename: /tmp/cucp_f1ap.pcap
+  e1ap_enable: false
+  e1ap_filename: /tmp/cucp_e1ap.pcap
+  e2ap_enable: false
+  e2ap_cu_cp_filename: /tmp/cucp_e2ap.pcap

@@ -1,0 +1,51 @@
+# =============================================================================
+# Open5GS 5G Core — MainProject
+# =============================================================================
+# Runs the full Open5GS 5GC as a single container.
+# Subscribers are loaded from a CSV file mounted at runtime.
+#
+# Usage (called from shared/scripts/01_start_core.sh):
+#   SUBSCRIBER_CSV=/abs/path/to/subscribers.csv docker compose up -d --build
+#
+# WebUI: http://localhost:9999  (admin / 1423)
+# AMF NGAP: 10.53.1.2:38412
+# =============================================================================
+
+services:
+  5gc:
+    container_name: open5gs_5gc
+    build:
+      context: .
+      target: open5gs
+      args:
+        OS_VERSION: "22.04"
+        OPEN5GS_VERSION: "v2.7.5"
+    env_file:
+      - open5gs.env
+    environment:
+      # Point the entrypoint to the mounted CSV file
+      - SUBSCRIBER_DB=subscriber_db.csv
+    volumes:
+      # Mount the scenario-specific subscriber CSV into the container.
+      # SUBSCRIBER_CSV must be set as an env var before calling docker compose.
+      - ${SUBSCRIBER_CSV}:/open5gs/subscriber_db.csv
+    privileged: true
+    ports:
+      - "9999:9999/tcp"   # Open5GS WebUI
+    command: 5gc -c open5gs-5gc.yml
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.20 7777"]
+      interval: 3s
+      timeout: 1s
+      retries: 60
+    networks:
+      ran:
+        ipv4_address: ${OPEN5GS_IP:-10.53.1.2}
+
+networks:
+  ran:
+    name: ran_network
+    ipam:
+      driver: default
+      config:
+        - subnet: 10.53.1.0/24

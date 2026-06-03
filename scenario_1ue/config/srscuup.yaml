@@ -1,0 +1,45 @@
+# =============================================================================
+# srscuup.yaml — CU-UP configuration for scenario_1ue
+# =============================================================================
+# Part of the 3-node O-RAN split: CU-CP + CU-UP + DU
+#
+# Run with:
+#   sudo <SRSCUUP> -c <path>/scenario_1ue/config/srscuup.yaml
+#
+# Interface bindings:
+#   E1AP  : 127.0.20.2 → CU-CP at 127.0.20.1
+#   F1-U  : 127.0.10.2  (DU sends GTP-U packets here)
+#   NG-U  : 10.53.1.1  → Open5GS UPF (ran_network)
+#   E2    : → 127.0.0.1:36421 (RIC e2term, port-mapped from Docker)
+# =============================================================================
+
+cu_up:
+  e1ap:
+    cu_cp_addr: 127.0.20.1        # CU-CP E1AP address
+    bind_addr: 127.0.20.2         # CU-UP local E1AP address
+  ngu:
+    socket:
+      - bind_addr: 10.53.1.1      # N3/NG-U toward Open5GS UPF
+  f1u:
+    socket:
+      - bind_addr: 127.0.10.2     # F1-U (DU sends user-plane here)
+
+e2:
+  enable_cu_up_e2: true
+  e2sm_kpm_enabled: true
+  addr: 127.0.0.1
+  port: 36421
+
+log:
+  filename: /tmp/cuup.log
+  all_level: warning
+
+pcap:
+  e1ap_enable: false
+  e1ap_filename: /tmp/cuup_e1ap.pcap
+  f1u_enable: false
+  f1u_filename: /tmp/cuup_f1u.pcap
+  n3_enable: false
+  n3_filename: /tmp/cuup_n3.pcap
+  e2ap_enable: false
+  e2ap_cu_up_filename: /tmp/cuup_e2ap.pcap

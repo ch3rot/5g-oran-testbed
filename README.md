@@ -10,7 +10,8 @@ host using ZeroMQ as the virtual RF layer.
 
 ```
 MainProject/
-├── .env                        ← srsRAN binary paths (this machine)
+├── .env.example                ← Template for local srsRAN binary paths
+├── .env                        ← Local binary paths (git-ignored, optional)
 ├── shared/
 │   ├── open5gs/                ← Open5GS 5GC Docker setup
 │   ├── ric/                    ← Near-RT RIC Docker setup (O-RAN SC)
@@ -23,15 +24,29 @@ MainProject/
 │           └── iperf_ul.sh     ← UL traffic test
 └── scenario_1ue/
     ├── subscribers.csv         ← UE credentials (auto-loaded by Open5GS)
-    ├── config/                 ← srscucp / srscuup / srsdu / ue1 configs
+    ├── config/                 ← srscu / srsdu / ue1 configs
     └── scripts/
-        ├── 03_start_cucp.sh
-        ├── 04_start_cuup.sh
-        ├── 05_start_du.sh
+        ├── 03_start_cu.sh      ← Start combined CU
+        ├── 05_start_du.sh      ← Start DU
         ├── 06_setup_netns.sh   ← one-time netns creation
-        ├── 07_start_ue1.sh
-        └── 08_start_xapp.sh
+        ├── 07_start_ue1.sh     ← Start srsUE
+        └── 08_start_xapp.sh    ← Start custom xApp
 ```
+
+---
+
+## Configuration & Prerequisites
+
+By default, the simulation launch scripts expect the srsRAN binaries (`srscucp`, `srscuup`, `srsdu`, `srsue`) to be installed system-wide and available in the system `$PATH` (e.g. in `/usr/local/bin`).
+
+If you are developing locally and want to use binaries compiled in a custom directory (without installing them system-wide):
+1. Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+2. Edit `.env` and uncomment/modify the paths pointing to your local builds.
+
+The `.env` file is git-ignored to prevent machine-specific paths from being committed.
 
 ---
 
@@ -43,14 +58,13 @@ Open **one terminal per component** and run in this order:
 |------|--------|----------|
 | 1 | `shared/scripts/01_start_core.sh scenario_1ue/subscribers.csv` | Container healthy (WebUI at :9999) |
 | 2 | `shared/scripts/02_start_ric.sh` | All RIC containers up |
-| 3 | `scenario_1ue/scripts/03_start_cucp.sh` | `N2 setup successful` |
-| 4 | `scenario_1ue/scripts/04_start_cuup.sh` | `E1 Setup Response` |
-| 5 | `scenario_1ue/scripts/05_start_du.sh` | `F1 Setup Response` + `E2 Setup Response` |
-| 6 | `scenario_1ue/scripts/06_setup_netns.sh` | (one-time, instant) |
-| 7 | `scenario_1ue/scripts/07_start_ue1.sh` | `PDU Session Establishment successful` |
-| 8 | `scenario_1ue/scripts/08_start_xapp.sh` | Per-UE metric output appears |
+| 3 | `scenario_1ue/scripts/03_start_cu.sh` | `N2 setup successful` + `AMF connected` |
+| 4 | `scenario_1ue/scripts/05_start_du.sh` | `F1 Setup Response` + `E2 Setup Response` |
+| 5 | `scenario_1ue/scripts/06_setup_netns.sh` | (one-time, instant) |
+| 6 | `scenario_1ue/scripts/07_start_ue1.sh` | `PDU Session Establishment successful` |
+| 7 | `scenario_1ue/scripts/08_start_xapp.sh` | Per-UE metric output appears |
 
-After UE attaches (step 7), add routing once:
+After UE attaches (step 6), add routing once:
 ```bash
 sudo ip ro add 10.45.0.0/16 via 10.53.1.2
 sudo ip netns exec ue1 ip route add default via 10.45.1.1 dev tun_srsue

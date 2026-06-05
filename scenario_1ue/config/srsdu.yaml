@@ -47,9 +47,6 @@ cell_cfg:
       dci_format_0_1_and_1_1: false
   prach:
     prach_config_index: 1
-    total_nof_ra_preambles: 64    # Enough preambles for multi-UE (future)
-    nof_ssb_per_ro: 1
-    nof_cb_preambles_per_ssb: 64
   pdsch:
     mcs_table: qam64
   pusch:

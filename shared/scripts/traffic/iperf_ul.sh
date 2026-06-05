@@ -19,8 +19,8 @@ DURATION="${2:-60}"
 BW="${3:-10M}"
 PORT=5201
 
-# UPF/gateway IP — the UE sends traffic toward the core network gateway
-GATEWAY_IP="10.45.1.1"
+# Host IP on the Docker ran_network bridge (gateway for UPF container)
+GATEWAY_IP="10.53.1.1"
 
 echo ""
 echo "============================================================"

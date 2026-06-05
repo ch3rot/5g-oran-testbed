@@ -20,22 +20,42 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="$(realpath "${SCRIPT_DIR}/../../..")"
+ROOT_DIR="$(realpath "${SCRIPT_DIR}/../..")"
 CONFIG="$(realpath "${SCRIPT_DIR}/../config/ue1.conf")"
 
-source "${ROOT_DIR}/.env"
+# Load binary paths from root .env if it exists
+if [ -f "${ROOT_DIR}/.env" ]; then
+  source "${ROOT_DIR}/.env"
+fi
+
+SRSUE="${SRSUE:-srsue}"
+NS="ue1"
+
+# Start background routing helper to configure default route inside netns 
+# once the tun_srsue virtual interface is created by srsue.
+(
+  echo "  [Routing Helper] Waiting for tun_srsue interface inside netns '${NS}'..."
+  for i in {1..30}; do
+    if sudo ip netns exec "${NS}" ip link show tun_srsue &>/dev/null; then
+      echo "  [Routing Helper] tun_srsue interface detected! Configuring routing..."
+      # Add default route inside netns
+      sudo ip netns exec "${NS}" ip route replace default via 10.45.1.1 dev tun_srsue 2>/dev/null || true
+      # Redundancy: Add host route just in case
+      sudo ip route replace 10.45.0.0/16 via 10.53.1.2 2>/dev/null || true
+      echo "  [Routing Helper] Routing configured successfully."
+      break
+    fi
+    sleep 1
+  done
+) &
 
 echo ""
 echo "============================================================"
 echo "  [07] Starting srsUE — UE1"
 echo "  Binary : ${SRSUE}"
 echo "  Config : ${CONFIG}"
-echo "  Netns  : ue1"
+echo "  Netns  : ${NS}"
 echo "============================================================"
-echo ""
-echo "  After attach, run these once to enable traffic:"
-echo "    sudo ip ro add 10.45.0.0/16 via 10.53.1.2"
-echo "    sudo ip netns exec ue1 ip route add default via 10.45.1.1 dev tun_srsue"
 echo ""
 
 sudo "${SRSUE}" "${CONFIG}"

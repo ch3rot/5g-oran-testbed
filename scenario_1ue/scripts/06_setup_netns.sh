@@ -15,11 +15,15 @@
 NS="ue1"
 
 if sudo ip netns list | grep -q "^${NS}"; then
-  echo "  Network namespace '${NS}' already exists — nothing to do."
+  echo "  Network namespace '${NS}' already exists."
 else
   sudo ip netns add "${NS}"
   echo "  Created network namespace '${NS}'."
 fi
+
+# Add the host route toward the UE subnet through the Open5GS UPF container
+echo "  Adding host route for UE subnet (10.45.0.0/16) via Open5GS UPF (10.53.1.2)..."
+sudo ip route replace 10.45.0.0/16 via 10.53.1.2 2>/dev/null || true
 
 echo ""
 echo "  Active namespaces:"

@@ -1,0 +1,67 @@
+# =============================================================================
+# srscu.yaml — Combined CU (Control Plane + User Plane) configuration
+# =============================================================================
+# Part of the O-RAN split: CU + DU (2-node split)
+# Matches the hardware topology of the laboratory mockup.
+#
+# Run with:
+#   sudo <SRSCU> -c <path>/scenario_1ue/config/srscu.yaml
+#
+# Interface bindings:
+#   N2 (NGAP)   : 10.53.1.1 → AMF at 10.53.1.2 (Open5GS Docker, ran_network)
+#   NG-U (N3)   : 10.53.1.1 → UPF (Open5GS Docker, ran_network)
+#   F1-C (F1AP) : 127.0.10.1 ← DU connects here (control)
+#   F1-U (GTP-U): 127.0.10.2 ← DU connects here (user plane)
+#   E2          : → 127.0.0.1:36421 (RIC e2term, port-mapped from Docker)
+# =============================================================================
+
+# CU-CP Section (Control Plane)
+cu_cp:
+  amf:
+    addr: 10.53.1.2                 # Open5GS AMF address inside ran_network
+    port: 38412
+    bind_addr: 10.53.1.1            # Host IP on ran_network (gateway)
+    supported_tracking_areas:
+      - tac: 7
+        plmn_list:
+          - plmn: "00101"
+            tai_slice_support_list:
+              - sst: 1
+  inactivity_timer: 7200
+  f1ap:
+    bind_addr: 127.0.10.1           # DU connects here for F1AP
+
+# CU-UP Section (User Plane)
+cu_up:
+  ngu:
+    socket:
+      - bind_addr: 10.53.1.1        # N3/NG-U toward Open5GS UPF
+  f1u:
+    socket:
+      - bind_addr: 127.0.10.2       # F1-U (DU sends user-plane packets here)
+
+# Near-RT RIC E2 Agent Section
+e2:
+  enable_cu_cp_e2: true             # Enable E2 client for Control Plane
+  enable_cu_up_e2: true             # Enable E2 client for User Plane
+  e2sm_kpm_enabled: true            # Enable KPM metrics subscription
+  e2sm_rc_enabled: true             # Enable RC control interface
+  addr: 127.0.0.1                   # RIC e2term (36421/sctp mapped to host)
+  port: 36421
+
+# Logging Configuration
+log:
+  filename: /tmp/cu.log
+  all_level: warning
+
+# Packet Capture Configuration (disabled for performance)
+pcap:
+  ngap_enable: false
+  ngap_filename: /tmp/cu_ngap.pcap
+  f1ap_enable: false
+  f1ap_filename: /tmp/cu_f1ap.pcap
+  f1u_enable: false
+  f1u_filename: /tmp/cu_f1u.pcap
+  n3_enable: false
+  n3_filename: /tmp/cu_n3.pcap
+  e2ap_enable: false

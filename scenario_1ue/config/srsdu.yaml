@@ -68,7 +68,9 @@ metrics:
 
 log:
   filename: /tmp/du.log
-  all_level: warning
+  all_level: info
+  mac_level: debug
+  phy_level: debug
 
 pcap:
   mac_enable: false

@@ -27,7 +27,7 @@ cd "${RIC_DIR}" && docker compose down && echo "       RIC stopped"
 
 echo ""
 echo "  [3/4] Stopping Open5GS core..."
-cd "${OPEN5GS_DIR}" && docker compose down && echo "       Open5GS stopped"
+cd "${OPEN5GS_DIR}" && SUBSCRIBER_CSV=../scenario_3ue_grc/config/subscribers_grc.csv docker compose down && echo "       Open5GS stopped"
 
 echo ""
 echo "  [4/4] Done."

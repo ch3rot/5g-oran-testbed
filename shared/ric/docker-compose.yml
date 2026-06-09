@@ -1,11 +1,14 @@
-version: '3.9'
-
 services:
   dbaas:
     container_name: ric_dbaas
     hostname: dbaas
     image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-dbaas:${DBAAS_VER}
     command: redis-server --loadmodule /usr/local/libexec/redismodule/libredismodule.so
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
     networks:
       ric_network:
         ipv4_address: ${DBAAS_IP:-10.0.2.12}
@@ -45,7 +48,8 @@ services:
     hostname: submgr
     image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-submgr:${SUBMGR_VER}
     depends_on:
-      - dbaas
+      dbaas:
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -125,6 +129,9 @@ services:
     container_name: ric_e2mgr
     hostname: e2mgr
     image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-e2mgr:${E2MGR_VER}
+    depends_on:
+      dbaas:
+        condition: service_healthy
     env_file:
       - .env
     environment:

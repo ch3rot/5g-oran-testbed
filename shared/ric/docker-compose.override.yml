@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   python_xapp_runner:
     volumes:

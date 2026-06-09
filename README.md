@@ -15,18 +15,19 @@ MainProject/
 ├── shared/
 │   ├── open5gs/                ← Open5GS 5GC Docker setup
 │   ├── ric/                    ← Near-RT RIC Docker setup (O-RAN SC)
+│   ├── config/                 ← Shared configurations (srscu.yaml)
 │   └── scripts/
 │       ├── 01_start_core.sh    ← Start Open5GS (takes subscribers.csv as arg)
 │       ├── 02_start_ric.sh     ← Start RIC
+│       ├── 03_start_cu.sh      ← Start combined CU (shared across scenarios)
 │       ├── stop_all.sh         ← Stop everything
 │       └── traffic/
 │           ├── iperf_dl.sh     ← DL traffic test
 │           └── iperf_ul.sh     ← UL traffic test
 └── scenario_1ue/
     ├── subscribers.csv         ← UE credentials (auto-loaded by Open5GS)
-    ├── config/                 ← srscu / srsdu / ue1 configs
+    ├── config/                 ← srsdu / ue1 configs
     └── scripts/
-        ├── 03_start_cu.sh      ← Start combined CU
         ├── 05_start_du.sh      ← Start DU
         ├── 06_setup_netns.sh   ← one-time netns creation
         ├── 07_start_ue1.sh     ← Start srsUE
@@ -58,7 +59,7 @@ Open **one terminal per component** and run in this order:
 |------|--------|----------|
 | 1 | `shared/scripts/01_start_core.sh scenario_1ue/subscribers.csv` | Container healthy (WebUI at :9999) |
 | 2 | `shared/scripts/02_start_ric.sh` | All RIC containers up |
-| 3 | `scenario_1ue/scripts/03_start_cu.sh` | `N2 setup successful` + `AMF connected` |
+| 3 | `shared/scripts/03_start_cu.sh` | `N2 setup successful` + `AMF connected` |
 | 4 | `scenario_1ue/scripts/05_start_du.sh` | `F1 Setup Response` + `E2 Setup Response` |
 | 5 | `scenario_1ue/scripts/06_setup_netns.sh` | (one-time, instant) |
 | 6 | `scenario_1ue/scripts/07_start_ue1.sh` | `PDU Session Establishment successful` |

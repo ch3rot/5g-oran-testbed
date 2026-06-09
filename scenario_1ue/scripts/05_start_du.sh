@@ -3,7 +3,7 @@
 # 05_start_du.sh — Start DU (Distributed Unit)
 # =============================================================================
 # Prerequisites:
-#   - Combined CU running (03_start_cu.sh) and connected to AMF
+#   - Combined CU running (shared/scripts/03_start_cu.sh) and connected to AMF
 #
 # The DU will:
 #   1. Connect to CU via F1AP (127.0.10.1)

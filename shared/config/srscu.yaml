@@ -5,7 +5,7 @@
 # Matches the hardware topology of the laboratory mockup.
 #
 # Run with:
-#   sudo <SRSCU> -c <path>/scenario_1ue/config/srscu.yaml
+#   sudo <SRSCU> -c <path>/shared/config/srscu.yaml
 #
 # Interface bindings:
 #   N2 (NGAP)   : 10.53.1.1 → AMF at 10.53.1.2 (Open5GS Docker, ran_network)

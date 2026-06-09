@@ -52,7 +52,7 @@ e2:
 # Logging Configuration
 log:
   filename: /tmp/cu.log
-  all_level: warning
+  all_level: debug
 
 # Packet Capture Configuration (disabled for performance)
 pcap:

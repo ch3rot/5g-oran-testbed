@@ -1,0 +1,74 @@
+# =============================================================================
+# srsdu.yaml — DU configuration for scenario_3ue_grc
+# =============================================================================
+
+gnb_id: 411 # 411×2^8 = 0x19B00. Default: 411
+gnb_id_bit_length: 28 # gNB ID = 28 bits / Cell ID
+gnb_du_id: 5 # gNB DU ID. Default: 0. Supported: 0 - 68719476735
+
+f1ap:
+  cu_cp_addr: 127.0.10.1 # CU-CP F1AP address
+  bind_addr: 127.0.11.1 # DU local F1AP address
+
+f1u:
+  socket:
+    - bind_addr: 127.0.2.1 # DU F1-U (GTP-U from CU-UP)
+
+ru_sdr:
+  device_driver: uhd
+  device_args: type=b200,num_recv_frames=64,num_send_frames=64
+  srate: 23.04
+  otw_format: sc12
+  tx_gain: 75
+  rx_gain: 45
+
+cell_cfg:
+  dl_arfcn: 175500 # Band 3 center frequency (FDD)
+  band: 5
+  channel_bandwidth_MHz: 5
+  common_scs: 15 # 15 kHz SCS
+  plmn: "21405"
+  tac: 7
+  pci: 1
+  pdcch:
+    common:
+      ss0_index: 0
+      coreset0_index: 0
+    dedicated:
+      ss2_type: common
+      dci_format_0_1_and_1_1: false
+  prach:
+    prach_config_index: 1
+    total_nof_ra_preambles: 64
+  pdsch:
+    mcs_table: qam64
+  pusch:
+    mcs_table: qam64
+
+e2:
+  enable_du_e2: true
+  e2sm_kpm_enabled: true # KPM telemetry (scheduler stats, TA, PRBs)
+  e2sm_rc_enabled: true # RC control
+  addr: 127.0.0.1
+  port: 36421
+
+metrics:
+  layers:
+    enable_rlc: true
+    enable_sched: true
+  periodicity:
+    du_report_period: 1000 # DU stats report periodicity in ms (1 s)
+
+log:
+  filename: /tmp/du.log
+  all_level: info
+  mac_level: debug
+  phy_level: debug
+
+pcap:
+  mac_enable: false
+  mac_filename: /tmp/du_mac.pcap
+  f1ap_enable: false
+  f1ap_filename: /tmp/du_f1ap.pcap
+  e2ap_enable: false
+  e2ap_du_filename: /tmp/du_e2ap.pcap

@@ -1,0 +1,168 @@
+# https://docs.srsran.com/projects/project/en/latest/tutorials/source/cu_du_split/source/index.html
+# This tutorial outlines the steps required to configure and run the srsCU and srsDU applications,
+# to create an E2E O-RAN compliant network with a CU-DU split.
+# In this tutorial a USRP is used as the RF-frontend, resulting in this being a Split 8 configuration.
+# To implement a Split 7.2x configuration, use this guide in conjunction with the RU Guide.
+
+# NOTES:
+# NCI (NR Cell Identity) = gNB ID (gnb_id) (22-32 bits) + Cell ID (sector_id) (14-4 bits)
+# The distribution of the NCI 36 bits is configured with gnb_id_bit_length:
+# - Number of bits for gNB ID  = gnb_id_bit_length (22-32 bits)
+# - Number of bits for Cell ID = 36 - gnb_id_bit_length (14-4 bits)
+
+# B210
+# - Sample rates: 7.68, 23.04, 30.72
+
+# NOTES:
+# - When using RF cables and attenuators (instead of antennas) set tx_gain=45
+# - When using antennas set tx_gain=65
+
+gnb_id: 411           # 411×2^8 = 0x19B00. Default: 411
+gnb_id_bit_length: 28 # gNB ID = 28 bits / Cell ID = 8 bits. Default: 22. Format: integer between [22 - 32]
+gnb_du_id: 5          # gNB DU ID. Default: 0. Supported: 0 - 68719476735
+
+f1ap: # F1AP (F1 Application Protocol) (TS 38.473) = # Interface between DU and CU-CP (Control Plane)
+  cu_cp_addr: 192.168.0.211 # IP address of the CU-CP (192.168.0.211 = Deneb-6 / 100.110.29.30 = Deneb-6 TailScale)
+  bind_addr: 192.168.0.195  # IP address of the DU for F1-C (binding address to connect the DU to the CU-CP)
+                            # (192.168.0.195 = Asus / 100.78.217.17 = Asus TailScale)
+
+f1u: # F1-U (F1 User Plane) (TS 38.470) 
+  socket: # UDP/IP socket(s) for F1-U interface
+    # Socket 1
+    - bind_addr: 192.168.0.195 # IP address of the DU for F1-U (binding address to connect the DU to the CU-UP)
+                               # (192.168.0.195 = Asus / 100.78.217.17 = Asus TailScale)
+
+ru_sdr:
+  device_driver: uhd
+  device_args: type=b200
+  clock: internal # default / internal / external / gpsdo
+  sync: default # default / internal / external / gpsdo
+  srate: 30.72 # 7.68 / 23.04 / 30.72
+  tx_gain: 89 # max 89.8 dB
+  rx_gain: 70 # max 76 dB
+
+# Dir NR-ARFCN f (MHz) Band Name     Mode  Notes
+
+# DL  531000   2655    n7            FDD
+# UL  507000   2535    n7            FDD
+
+# DL  428000   2140    n1            FDD
+# UL  390000   1950    n1            FDD
+
+# DL  368500   1842.5  n3            FDD
+# UL  349500   1747.5  n3            FDD
+
+# DL  176300   881.5   n5            FDD
+# UL  167300   836.5   n5            FDD
+
+# DL  175500   877.5   n5            FDD
+# UL  166500   832.5   n5            FDD
+
+# DL  156100   780.5   n28           FDD
+# UL  145100   725.5   n28           FDD
+
+cell_cfg:
+  pci: 501 # Physical Cell ID. Supported: 0-1007.
+  sector_id: 51 # Cell ID (8 bits) = last bits of NCI (Supported: 0 - 16383) -> NCI = 0x19B33
+
+  # dl_arfcn: 531000
+  # band: 7
+
+  # dl_arfcn: 428000
+  # band: 1
+
+  # dl_arfcn: 368500
+  # band: 3
+
+  # dl_arfcn: 176300
+  # band: 5
+
+  dl_arfcn: 175500
+  band: 5
+
+  # dl_arfcn: 156100
+  # band: 28
+
+  common_scs: 15
+
+  channel_bandwidth_MHz: 5 # 5 | 10 | 20
+
+  plmn: "21405"
+  tac: 7
+
+  pdcch:
+    dedicated:
+      ss2_type: common
+      dci_format_0_1_and_1_1: false
+    common:
+      ss0_index: 0
+      coreset0_index: 0 # 0 (BW 5 MHz) | 6 (BW = 10 MHz) | 12 (BW 20 MHz)
+
+  prach:
+    prach_root_sequence_index: 64
+    prach_config_index: 1
+
+  pdsch:
+    min_ue_mcs: 0 # 0-28     
+    max_ue_mcs: 28 # 0-28    
+    fixed_rar_mcs: 0 # 0-28
+    fixed_sib1_mcs: 5 # 0-28
+    mcs_table: qam64
+
+  pusch:
+    min_ue_mcs: 0 # 0-28
+    max_ue_mcs: 28 # 0-28
+    mcs_table: qam64
+
+  # In older srsRAN 5G versions, when using BW = 5 MHz it is necessary to uncomment the following lines
+  # in order to reduce the number of PRBs for PUCCH 
+  
+  # pucch:
+  #   f0_or_f1_nof_cell_res_sr: 2
+  #   f2_or_f3_or_f4_nof_cell_res_csi: 2
+
+  ssb:
+    ssb_block_power_dbm: -16 # SS PBCH block power (dBm): -60 - 50
+
+# Available levels of detail: none, error, warning, info, debug
+log:
+  filename: /home/ue/logs/Logs/du-b210-lan-ho.log
+  all_level: debug # debug | none
+  fapi_level: none
+
+  # fapi_level: warning
+  # lib_level: warning
+  # e2ap_level: warning
+  # config_level: none
+  # tracing_filename:
+  # mac_level: warning
+  # rlc_level: warning
+  # f1ap_level: warning
+  # f1u_level: warning
+  # gtpu_level: warning
+  # du_level: warning
+  # f1ap_json_enabled: false
+  # high_latency_diagnostics_enabled: fal
+  # hal_level: warning
+  # broadcast_enabled: false
+  # phy_rx_symbols_filename:
+  # phy_rx_symbols_port: 0
+  # phy_rx_symbols_prach: false
+  # hex_max_size: 0
+  # ofh_level: warning
+  # radio_level: info
+  # phy_level: warning
+
+pcap:
+  mac_enable: true
+  mac_filename: /home/ue/logs/PCAP/du-b210-lan-ho_mac.pcap
+
+  e2ap_enable: true
+  e2ap_du_filename: /home/ue/logs/PCAP/du-b210-lan-ho_e2ap.pcap
+  f1ap_enable: true
+  f1ap_filename: /home/ue/logs/PCAP/du-b210-lan-ho_f1ap.pcap
+  f1u_enable: true
+  f1u_filename: /home/ue/logs/PCAP/du-b210-lan-ho_f1u.pcap
+  rlc_filename: /home/ue/logs/PCAP/du-b210-lan-ho_rlc.pcap
+  rlc_enable: true
+  rlc_rb_type: all

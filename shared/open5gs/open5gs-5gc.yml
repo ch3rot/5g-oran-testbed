@@ -13,8 +13,8 @@ logger:
 test:
   serving:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
 
 global:
   parameter:
@@ -69,14 +69,14 @@ mme:
         - address: 127.0.0.4
   gummei:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
       mme_gid: 2
       mme_code: 1
   tai:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
       tac: 7
   security:
     integrity_order: [EIA2, EIA1, EIA0]
@@ -166,20 +166,20 @@ amf:
       - address: ${OPEN5GS_IP}
   guami:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
       amf_id:
         region: 2
         set: 1
   tai:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
       tac: 7
   plmn_support:
     - plmn_id:
-        mcc: 001
-        mnc: 01
+        mcc: 214
+        mnc: 05
       s_nssai:
         - sst: 1
   security:

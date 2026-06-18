@@ -19,17 +19,29 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RIC_DIR="$(realpath "${SCRIPT_DIR}/../../shared/ric")"
+ROOT_DIR="$(realpath "${SCRIPT_DIR}/../..")"
+
+# Load binary paths and SDR config from root .env if it exists
+if [ -f "${ROOT_DIR}/.env" ]; then
+  source "${ROOT_DIR}/.env"
+fi
 
 # Default xApp parameters (override via env vars)
-E2_NODE_ID="${E2_NODE_ID:-gnbd_001_001_00019b_0}"
-REPORT_PERIOD="${REPORT_PERIOD:-1000}"
-GRANUL_PERIOD="${GRANUL_PERIOD:-1000}"
+E2_NODE_ID="${E2_NODE_ID:-gnbd_214_05_000019b_5}"
+REPORT_PERIOD="${REPORT_PERIOD:-5000}"
+GRANUL_PERIOD="${GRANUL_PERIOD:-5000}"
+USRP_RX_GAIN="${USRP_RX_GAIN:-45}"
+USRP_CAL_OFFSET="${USRP_CAL_OFFSET:-35}"
+CSV_OUTPUT="${CSV_OUTPUT:-network_telemetry_log.csv}"
 
 echo ""
 echo "============================================================"
 echo "  [08] Starting network_monitor_xapp"
-echo "  E2 node  : ${E2_NODE_ID}"
-echo "  Period   : ${REPORT_PERIOD} ms"
+echo "  E2 node     : ${E2_NODE_ID}"
+echo "  Period      : ${REPORT_PERIOD} ms"
+echo "  Rx Gain     : ${USRP_RX_GAIN} dB"
+echo "  Cal Offset  : ${USRP_CAL_OFFSET} dB"
+echo "  CSV Output  : ${CSV_OUTPUT}"
 echo "============================================================"
 echo ""
 
@@ -38,4 +50,8 @@ docker compose exec python_xapp_runner \
   ./network_monitor_xapp.py \
   --e2_node_id "${E2_NODE_ID}" \
   --report_period "${REPORT_PERIOD}" \
-  --granul_period "${GRANUL_PERIOD}"
+  --granul_period "${GRANUL_PERIOD}" \
+  --rx_gain "${USRP_RX_GAIN}" \
+  --cal_offset "${USRP_CAL_OFFSET}" \
+  --csv_output "${CSV_OUTPUT}"
+

@@ -34,4 +34,11 @@ echo "  Config : ${CONFIG}"
 echo "============================================================"
 echo ""
 
-sudo "${SRSDU}" -c "${CONFIG}"
+# Exec du with parameters from .env if defined
+sudo "${SRSDU}" -c "${CONFIG}" \
+  --ru_sdr.rx_gain "${USRP_RX_GAIN:-45}" \
+  --ru_sdr.tx_gain "${USRP_TX_GAIN:-75}" \
+  --cell_cfg.channel_bandwidth_MHz "${USRP_BW_MHZ:-5}" \
+  --ru_sdr.srate "${USRP_SRATE:-23.04}"
+
+

@@ -12,13 +12,27 @@
 # To delete: sudo ip netns del ue1
 # =============================================================================
 
-NS="ue1"
+NS1="ue1"
+NS2="ue2"
+NS3="ue3"
 
-if sudo ip netns list | grep -q "^${NS}"; then
-  echo "  Network namespace '${NS}' already exists."
+if sudo ip netns list | grep -q "^${NS1}"; then
+  echo "  Network namespace '${NS1}' already exists."
 else
-  sudo ip netns add "${NS}"
-  echo "  Created network namespace '${NS}'."
+  sudo ip netns add "${NS1}"
+  echo "  Created network namespace '${NS1}'."
+fi
+if sudo ip netns list | grep -q "^${NS2}"; then
+  echo "  Network namespace '${NS2}' already exists."
+else
+  sudo ip netns add "${NS2}"
+  echo "  Created network namespace '${NS2}'."
+fi
+if sudo ip netns list | grep -q "^${NS3}"; then
+  echo "  Network namespace '${NS3}' already exists."
+else
+  sudo ip netns add "${NS3}"
+  echo "  Created network namespace '${NS3}'."
 fi
 
 # Add the host route toward the UE subnet through the Open5GS UPF container

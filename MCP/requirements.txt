@@ -1,0 +1,3 @@
+# Dependencias del servidor MCP.
+# ricsdl: cliente del Shared Data Layer (SDL) del O-RAN SC RIC sobre el Redis del dbaas.
+ricsdl

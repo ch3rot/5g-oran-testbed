@@ -23,20 +23,26 @@ ru_sdr:
   rx_gain: 45
 
 cell_cfg:
-  dl_arfcn: 175500 # Band 3 center frequency (FDD)
+  dl_arfcn: 175500 # Band 5 center frequency (FDD)
   band: 5
-  channel_bandwidth_MHz: 5
+  channel_bandwidth_MHz: 10
   common_scs: 15 # 15 kHz SCS
   plmn: "21405"
   tac: 7
   pci: 1
+  nof_antennas_dl: 2
+  nof_antennas_ul: 2
   pdcch:
     common:
       ss0_index: 0
-      coreset0_index: 0
+      coreset0_index: 6
     dedicated:
-      ss2_type: common
-      dci_format_0_1_and_1_1: false
+      ss2_type: ue_dedicated
+      dci_format_0_1_and_1_1: true
+
+
+
+
   prach:
     prach_config_index: 1
     total_nof_ra_preambles: 64

@@ -1,3 +1,11 @@
 .env
 __pycache__/
 *.pyc
+
+# Credenciales de abonados (SIM): no versionar
+subscribers.csv
+subscribers_grc.csv
+subscribers.json
+
+# Artefactos de ejecución
+network_telemetry_log.csv

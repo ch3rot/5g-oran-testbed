@@ -1,0 +1,26 @@
+services:
+  mcp_server:
+    container_name: mcp_server
+    hostname: mcp_server
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tfm-mcp-server:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      # Direccionamiento del SDL (dbaas / Redis) en ric_network.
+      - DBAAS_SERVICE_HOST=10.0.2.12
+      - DBAAS_SERVICE_PORT=6379
+    command: ["sleep", "infinity"]
+    networks:
+      ric_network:
+        ipv4_address: 10.0.2.21
+
+# Se reutiliza la red creada por el stack del RIC (shared/ric/docker-compose.yml).
+# El nombre por defecto que asigna Docker Compose es "<proyecto>_ric_network";
+# si el RIC se levanta desde el directorio shared/ric, suele ser "ric_ric_network".
+# Ajusta 'name' si tu instalación usa otro nombre (compruébalo con: docker network ls).
+networks:
+  ric_network:
+    external: true
+    name: ric_ric_network

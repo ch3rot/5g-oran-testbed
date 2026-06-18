@@ -71,11 +71,27 @@
 #
 # =============================================================================
 
+import os
+import json
 import time
 import datetime
 import argparse
 import signal
 from lib.xAppBase import xAppBase
+
+# ---- Shared Data Layer (SDL) ----
+# El estado consolidado se publica en el SDL del Near-RT RIC (Redis del dbaas),
+# desde donde lo lee el servidor MCP (mcp_server.py) de forma desacoplada.
+# Se asegura el direccionamiento del dbaas aunque el .env no exporte el puerto.
+os.environ.setdefault("DBAAS_SERVICE_HOST", os.environ.get("DBAAS_SERVICE_HOST", "10.0.2.12"))
+os.environ.setdefault("DBAAS_SERVICE_PORT", os.environ.get("DBAAS_PORT", "6379"))
+try:
+    from ricsdl.syncstorage import SyncStorage
+except Exception:  # pragma: no cover - SDL opcional si la librería no está
+    SyncStorage = None
+
+# Espacio de nombres reservado en el SDL para esta xApp.
+SDL_NAMESPACE = "network_monitor"
 
 
 class NetworkMonitorXapp(xAppBase):
@@ -89,11 +105,33 @@ class NetworkMonitorXapp(xAppBase):
       - self._run(): internal loop receiving RMR messages
     """
 
-    def __init__(self, config, http_server_port, rmr_port):
+    def __init__(self, config, http_server_port, rmr_port, rx_gain=45, cal_offset=35, csv_output=''):
         # Base class initialization.
         # This starts the HTTP server (to receive submgr REST responses)
         # and opens the RMR socket (to receive RIC_INDICATION from e2term).
         super().__init__(config, http_server_port, rmr_port)
+
+        # USRP receiver gain and calibration offset for RSRP dBm calculations
+        self.rx_gain = rx_gain
+        self.cal_offset = cal_offset
+        self.csv_output = csv_output
+
+        # Initialize CSV file with headers if it doesn't exist or is empty
+        if self.csv_output:
+            import os
+            import csv
+            file_exists = os.path.isfile(self.csv_output)
+            # Ensure parent directory exists
+            csv_dir = os.path.dirname(os.path.abspath(self.csv_output))
+            if csv_dir and not os.path.exists(csv_dir):
+                os.makedirs(csv_dir, exist_ok=True)
+            try:
+                with open(self.csv_output, mode='a', newline='') as f:
+                    writer = csv.writer(f)
+                    if not file_exists or os.path.getsize(self.csv_output) == 0:
+                        writer.writerow(['timestamp', 'indication_num', 'ue_id', 'rsrp_dbm', 'dl_volume_mb', 'dl_throughput_kbps', 'timing_advance_us'])
+            except Exception as csv_err:
+                print("Failed to initialize CSV output file: {}".format(csv_err))
 
         # ---- Internal state to aggregate data between indications ----
 
@@ -110,6 +148,17 @@ class NetworkMonitorXapp(xAppBase):
 
         # Count of received indications (for stats).
         self.indication_count = 0
+
+        # ---- Conexión al Shared Data Layer (SDL / Redis del dbaas) ----
+        # La xApp solo recolecta y PUBLICA el estado; la atención a clientes
+        # externos recae en el servidor MCP, que LEE de este mismo SDL.
+        self.sdl = None
+        if SyncStorage is not None:
+            try:
+                self.sdl = SyncStorage()
+                print("[SDL] Conectado al Shared Data Layer (namespace '{}').".format(SDL_NAMESPACE))
+            except Exception as sdl_err:
+                print("[SDL] No se pudo conectar al SDL: {}. La xApp seguirá sin publicar estado.".format(sdl_err))
 
     # =====================================================================
     # CALLBACK: Invoked whenever a RIC_INDICATION is received from the DU
@@ -173,13 +222,22 @@ class NetworkMonitorXapp(xAppBase):
             print("\n  ── UE ID: {} ──".format(ue_id))
 
             # ----- (1) Serving Cell RSRP -----
-            # Unit: integer value reported by the DU (typically PHY index 0-127
-            # mapped to -156..-31 dBm). srsRAN reports the raw value from PHY.
+            # Unit: offset index (0-255) reported by the DU, representing raw RSRP in dBFS + 140.
+            # Convert back to raw dBFS: dBFS = Index - 140
+            # Then convert to absolute dBm power level: dBm = dBFS - rx_gain - cal_offset
+            # Where rx_gain = 45 dB (from srsdu.yaml) and cal_offset = 35 dB.
+            current_rsrp = ''
             rsrp_values = metrics.get("RSRP", [])
             if rsrp_values:
-                rsrp = rsrp_values[0]
-                self.ue_last_rsrp[ue_id] = rsrp
-                print("    RSRP (serving cell): {}".format(rsrp))
+                rsrp_index = rsrp_values[0]
+                if rsrp_index is None or rsrp_index == 0:
+                    print("    RSRP (serving cell): (no measurement)")
+                else:
+                    rsrp_dbfs = rsrp_index - 140
+                    rsrp_dbm = rsrp_dbfs - self.rx_gain - self.cal_offset
+                    self.ue_last_rsrp[ue_id] = rsrp_dbm
+                    current_rsrp = rsrp_dbm
+                    print("    RSRP (serving cell): {} dBm (raw: {} dBFS, Index: {})".format(rsrp_dbm, rsrp_dbfs, rsrp_index))
             else:
                 print("    RSRP: (not reported in this indication)")
 
@@ -189,6 +247,7 @@ class NetworkMonitorXapp(xAppBase):
             # ----- (2) DL Data Volume (RLC Level) -----
             # DRB.RlcSduTransmittedVolumeDL: in kbits (accumulative per granularity period).
             # Converted to MB.
+            current_dl_vol = ''
             dl_vol_values = metrics.get("DRB.RlcSduTransmittedVolumeDL", [])
             if dl_vol_values:
                 # sum() because there can be multiple DRBs/entries
@@ -198,6 +257,7 @@ class NetworkMonitorXapp(xAppBase):
                 self.ue_cumulative_dl_volume_mb[ue_id] = (
                     self.ue_cumulative_dl_volume_mb.get(ue_id, 0) + dl_vol_mb
                 )
+                current_dl_vol = dl_vol_mb
                 print("    DL Volume (period): {:.3f} MB  |  "
                       "Cumulative: {:.3f} MB".format(
                           dl_vol_mb,
@@ -207,21 +267,68 @@ class NetworkMonitorXapp(xAppBase):
 
             # ----- (3) DL Throughput -----
             # DRB.UEThpDl: DL throughput in kbps
+            current_thp_dl = ''
             thp_values = metrics.get("DRB.UEThpDl", [])
             if thp_values:
                 thp_dl = thp_values[0]
                 self.ue_last_thp_dl[ue_id] = thp_dl
+                current_thp_dl = thp_dl
                 print("    DL Throughput: {} kbps".format(thp_dl))
             else:
                 print("    DL Throughput: (not reported)")
 
             # ----- (5) Timing Advance (nativa) -----
+            # Unit: nanoseconds integer reported by the DU.
+            # Convert nanoseconds back to microseconds for display.
+            current_ta_us = ''
             ta_values = metrics.get("MNC.UE-TimingAdvance", [])
             if ta_values:
-                ta = ta_values[0]
-                print("    Timing Advance: {:.3f} us".format(ta))
+                ta_ns = ta_values[0]
+                if ta_ns is None:
+                    print("    Timing Advance: (no measurement)")
+                else:
+                    ta_usec = ta_ns / 1000.0
+                    current_ta_us = ta_usec
+                    print("    Timing Advance: {:.3f} us ({} ns)".format(ta_usec, ta_ns))
             else:
                 print("    Timing Advance: (not reported)")
+
+            # ----- Save to CSV file -----
+            if self.csv_output:
+                import csv
+                try:
+                    with open(self.csv_output, mode='a', newline='') as f:
+                        writer = csv.writer(f)
+                        writer.writerow([
+                            str(timestamp),
+                            self.indication_count,
+                            ue_id,
+                            current_rsrp,
+                            "{:.6f}".format(current_dl_vol) if isinstance(current_dl_vol, float) else current_dl_vol,
+                            current_thp_dl,
+                            "{:.3f}".format(current_ta_us) if isinstance(current_ta_us, float) else current_ta_us
+                        ])
+                except Exception as csv_err:
+                    print("    [Warning] Failed to write to CSV: {}".format(csv_err))
+
+            # ----- Publish per-UE state to the SDL -----
+            # Se escribe un registro por terminal bajo la clave "ue:<id>".
+            # El servidor MCP lo recupera con una lectura atómica del mismo namespace.
+            if self.sdl is not None:
+                ue_record = {
+                    "ue_id": ue_id,
+                    "rsrp_dbm": current_rsrp if current_rsrp != '' else None,
+                    "dl_volume_mb": current_dl_vol if current_dl_vol != '' else None,
+                    "dl_throughput_kbps": current_thp_dl if current_thp_dl != '' else None,
+                    "timing_advance_us": current_ta_us if current_ta_us != '' else None,
+                    "timestamp": str(timestamp),
+                    "indication": self.indication_count,
+                }
+                try:
+                    self.sdl.set(SDL_NAMESPACE,
+                                 {"ue:%d" % ue_id: json.dumps(ue_record).encode()})
+                except Exception as sdl_err:
+                    print("    [SDL] No se pudo publicar el estado del UE {}: {}".format(ue_id, sdl_err))
 
         # Final report summary
         print("\n  [SUMMARY]")
@@ -229,10 +336,25 @@ class NetworkMonitorXapp(xAppBase):
         valid_rsrps = [r for r in self.ue_last_rsrp.values() if r is not None]
         if valid_rsrps:
             avg_rsrp = sum(valid_rsrps) / len(valid_rsrps)
-            print("    Average RSRP: {:.1f}".format(avg_rsrp))
+            print("    Average RSRP: {:.1f} dBm".format(avg_rsrp))
         total_dl = sum(self.ue_cumulative_dl_volume_mb.values())
         print("    Total Cumulative DL Volume: {:.3f} MB".format(total_dl))
         print("-" * 70)
+
+        # ----- Publish cell-level summary to the SDL -----
+        if self.sdl is not None:
+            cell_summary = {
+                "connected_ues": num_connected_ues,
+                "avg_rsrp_dbm": round(avg_rsrp, 1) if valid_rsrps else None,
+                "total_dl_volume_mb": round(total_dl, 3),
+                "timestamp": str(timestamp),
+                "indication": self.indication_count,
+            }
+            try:
+                self.sdl.set(SDL_NAMESPACE,
+                             {"cell_summary": json.dumps(cell_summary).encode()})
+            except Exception as sdl_err:
+                print("    [SDL] No se pudo publicar el resumen de celda: {}".format(sdl_err))
 
     # =====================================================================
     # START FUNCTION: Runs in a separate thread
@@ -337,16 +459,26 @@ if __name__ == '__main__':
                         help="RAN Function ID (2=KPM, 3=RC, 4=CCC)")
 
     # -- Periodicity parameters --
-    parser.add_argument("--report_period", type=int, default=1000,
+    parser.add_argument("--report_period", type=int, default=5000,
                         help="KPM report period in ms")
-    parser.add_argument("--granul_period", type=int, default=1000,
+    parser.add_argument("--granul_period", type=int, default=5000,
                         help="Measurement granularity period in ms")
+
+    # -- USRP Calibration parameters --
+    parser.add_argument("--rx_gain", type=int, default=45,
+                        help="USRP RX gain used for RSRP conversion")
+    parser.add_argument("--cal_offset", type=int, default=35,
+                        help="Calibration offset to compute RSRP in dBm")
+
+    # -- Telemetry Logging parameters --
+    parser.add_argument("--csv_output", type=str, default='network_telemetry_log.csv',
+                        help="CSV file path to save metrics (blank to disable)")
 
     args = parser.parse_args()
 
     # ---- Create xApp instance ----
     myXapp = NetworkMonitorXapp(args.config, args.http_server_port,
-                                args.rmr_port)
+                                args.rmr_port, args.rx_gain, args.cal_offset, args.csv_output)
 
     # Configure RAN Function ID for the KPM module
     myXapp.e2sm_kpm.set_ran_func_id(args.ran_func_id)

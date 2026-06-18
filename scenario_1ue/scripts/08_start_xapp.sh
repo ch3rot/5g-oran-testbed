@@ -21,9 +21,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RIC_DIR="$(realpath "${SCRIPT_DIR}/../../shared/ric")"
 
 # Default xApp parameters (override via env vars)
-E2_NODE_ID="${E2_NODE_ID:-gnbd_214_005_0000019b_5}"
-REPORT_PERIOD="${REPORT_PERIOD:-1000}"
-GRANUL_PERIOD="${GRANUL_PERIOD:-1000}"
+E2_NODE_ID="${E2_NODE_ID:-gnbd_001_001_00019b_0}"
+REPORT_PERIOD="${REPORT_PERIOD:-5000}"
+GRANUL_PERIOD="${GRANUL_PERIOD:-5000}"
 
 echo ""
 echo "============================================================"

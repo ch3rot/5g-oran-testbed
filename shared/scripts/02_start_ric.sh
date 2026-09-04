@@ -40,7 +40,34 @@ cd "${RIC_DIR}"
 if [ "$FOREGROUND" = "yes" ]; then
   docker compose up --build
 else
-  docker compose up -d --build
+  # E2Term emits E2_TERM_INIT over RMR on startup. Bring up the RMR receiver
+  # first so this initial message is not lost in a startup race.
+  docker compose up -d --build dbaas rtmgr_sim
+
+  for _ in $(seq 1 30); do
+    if [ "$(docker inspect -f '{{.State.Health.Status}}' ric_dbaas 2>/dev/null || true)" = "healthy" ]; then
+      break
+    fi
+    sleep 1
+  done
+  if [ "$(docker inspect -f '{{.State.Health.Status}}' ric_dbaas 2>/dev/null || true)" != "healthy" ]; then
+    echo "ERROR: ric_dbaas no alcanzó el estado healthy." >&2
+    exit 1
+  fi
+
+  docker compose up -d e2mgr submgr appmgr python_xapp_runner
+  for _ in $(seq 1 30); do
+    if docker logs ric_e2mgr 2>&1 | grep -q 'p=tcp:3801'; then
+      break
+    fi
+    sleep 1
+  done
+  if ! docker logs ric_e2mgr 2>&1 | grep -q 'p=tcp:3801'; then
+    echo "ERROR: ric_e2mgr no abrió RMR en el puerto 3801." >&2
+    exit 1
+  fi
+
+  docker compose up -d e2term
   echo ""
   echo "  RIC containers started. Check status:"
   echo "  docker compose -f ${RIC_DIR}/docker-compose.yml ps"

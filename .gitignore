@@ -10,7 +10,7 @@ scenario_usrp/subscribers.json
 **/results/
 *.log
 *.pcap
-network_telemetry_log.csv
+network_telemetry*.csv
 
 # Cachés y artefactos de Python
 __pycache__/

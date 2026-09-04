@@ -9,7 +9,7 @@
 #
 # The xApp subscribes to the DU via E2SM-KPM Report Style 4 and prints
 # per-UE metrics every report_period ms:
-#   - RSRP (celda servidora)
+#   - Estimación de potencia PUSCH recibida en la DU (no RSRP DL)
 #   - DL volume (RLC level)
 #   - DL throughput (kbps)
 #   - Active UE count (derived)
@@ -24,7 +24,7 @@ RIC_DIR="$(realpath "${SCRIPT_DIR}/../../shared/ric")"
 E2_NODE_ID="${E2_NODE_ID:-gnbd_001_001_00019b_0}"
 REPORT_PERIOD="${REPORT_PERIOD:-1000}"
 GRANUL_PERIOD="${GRANUL_PERIOD:-1000}"
-CSV_OUTPUT="${CSV_OUTPUT:-/opt/results/scenario_1ue/manual_capture.csv}"
+CSV_OUTPUT="${CSV_OUTPUT:-/opt/results/scenario_1ue/manual_capture_pusch_power.csv}"
 
 mkdir -p "${RIC_DIR}/../../scenario_1ue/results"
 echo ""

@@ -17,7 +17,7 @@ class FakeReader:
             return None
         return {
             "ue_id": 7,
-            "rsrp_dbm": None,
+            "pusch_power_dbm": None,
             "timing_advance_us": 10.417,
             "dl_throughput_kbps": 0.0,
         }
@@ -55,7 +55,7 @@ class McpServerTest(unittest.TestCase):
             "params": {"name": "get_ue_status", "arguments": {"ue_id": 7}},
         })
         payload = json.loads(response["result"]["content"][0]["text"])
-        self.assertIsNone(payload["rsrp_dbm"])
+        self.assertIsNone(payload["pusch_power_dbm"])
         self.assertEqual(payload["dl_throughput_kbps"], 0.0)
         self.assertEqual(payload["timing_advance_us"], 10.417)
 

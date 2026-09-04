@@ -9,7 +9,7 @@
 #
 # The xApp subscribes to the DU via E2SM-KPM Report Style 4 and prints
 # per-UE metrics every report_period ms:
-#   - RSRP (celda servidora)
+#   - Estimación de potencia PUSCH recibida en la DU (no RSRP DL)
 #   - DL volume (RLC level)
 #   - DL throughput (kbps)
 #   - Active UE count (derived)
@@ -32,7 +32,7 @@ REPORT_PERIOD="${REPORT_PERIOD:-1000}"
 GRANUL_PERIOD="${GRANUL_PERIOD:-1000}"
 USRP_RX_GAIN="${USRP_RX_GAIN:-45}"
 USRP_CAL_OFFSET="${USRP_CAL_OFFSET:-35}"
-CSV_OUTPUT="${CSV_OUTPUT:-network_telemetry_log.csv}"
+CSV_OUTPUT="${CSV_OUTPUT:-network_telemetry_pusch_power.csv}"
 
 echo ""
 echo "============================================================"

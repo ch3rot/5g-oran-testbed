@@ -36,9 +36,9 @@
 #
 # METRICS REQUESTED BY THIS xApp:
 # ------------------------------
-#   (1) RSRP — Reference Signal Received Power of the serving cell.
-#       Implemented in srsRAN DU. Neighboring cell RSRP (L1M.SS-RSRPNrNbr)
-#       is defined in the 3GPP spec but is NOT currently implemented in srsRAN.
+#   (1) PUSCH received-power estimate at the DU.
+#       This srsRAN provider exposes it under the legacy KPM name "RSRP", but
+#       the source is pusch_rsrp_db. It is not downlink RSRP reported by the UE.
 #
 #   (2) DRB.RlcSduTransmittedVolumeDL — Transmitted downlink data volume
 #       at the RLC level (in kbits). The user requested SDAP, but SDAP
@@ -130,7 +130,7 @@ class NetworkMonitorXapp(xAppBase):
                 with open(self.csv_output, mode='a', newline='') as f:
                     writer = csv.writer(f)
                     if not file_exists or os.path.getsize(self.csv_output) == 0:
-                        writer.writerow(['timestamp', 'indication_num', 'ue_id', 'rsrp_dbm', 'dl_volume_mb', 'dl_throughput_kbps', 'timing_advance_us'])
+                        writer.writerow(['timestamp', 'indication_num', 'ue_id', 'pusch_power_dbm', 'dl_volume_mb', 'dl_throughput_kbps', 'timing_advance_us'])
             except Exception as csv_err:
                 print("Failed to initialize CSV output file: {}".format(csv_err))
 
@@ -140,9 +140,8 @@ class NetworkMonitorXapp(xAppBase):
         # Key: ue_id (int), Value: accumulated MB.
         self.ue_cumulative_dl_volume_mb = {}
 
-        # Last RSRP value per UE.
-        # Key: ue_id (int), Value: last reported RSRP.
-        self.ue_last_rsrp = {}
+        # Last PUSCH received-power estimate per UE, calculated by the DU.
+        self.ue_last_pusch_power = {}
 
         # Last DL throughput per UE (kbps).
         self.ue_last_thp_dl = {}
@@ -222,28 +221,26 @@ class NetworkMonitorXapp(xAppBase):
 
             print("\n  ── UE ID: {} ──".format(ue_id))
 
-            # ----- (1) Serving Cell RSRP -----
-            # Unit: offset index (0-255) reported by the DU, representing raw RSRP in dBFS + 140.
-            # Convert back to raw dBFS: dBFS = Index - 140
-            # Then convert to absolute dBm power level: dBm = dBFS - rx_gain - cal_offset
-            # Where rx_gain = 45 dB (from srsdu.yaml) and cal_offset = 35 dB.
-            current_rsrp = ''
-            rsrp_values = metrics.get("RSRP", [])
-            if rsrp_values:
-                rsrp_index = rsrp_values[0]
-                if rsrp_index is None or rsrp_index == 0:
-                    print("    RSRP (serving cell): (no measurement)")
+            # ----- (1) PUSCH received-power estimate at the DU -----
+            # The DU provider uses the legacy KPM label "RSRP" for its
+            # pusch_rsrp_db field. It is not the downlink RSRP of the cell.
+            # The dBm value is a local reference conversion, not calibration.
+            current_pusch_power = ''
+            pusch_power_values = metrics.get("RSRP", [])
+            if pusch_power_values:
+                power_index = pusch_power_values[0]
+                if power_index is None or power_index == 0:
+                    print("    PUSCH power estimate (DU): (not reported)")
                 else:
-                    rsrp_dbfs = rsrp_index - 140
-                    rsrp_dbm = rsrp_dbfs - self.rx_gain - self.cal_offset
-                    self.ue_last_rsrp[ue_id] = rsrp_dbm
-                    current_rsrp = rsrp_dbm
-                    print("    RSRP (serving cell): {} dBm (raw: {} dBFS, Index: {})".format(rsrp_dbm, rsrp_dbfs, rsrp_index))
+                    power_dbfs = power_index - 140
+                    power_dbm = power_dbfs - self.rx_gain - self.cal_offset
+                    self.ue_last_pusch_power[ue_id] = power_dbm
+                    current_pusch_power = power_dbm
+                    print("    PUSCH power estimate (DU): {} dBm "
+                          "(internal reference; raw: {} dBFS, index: {})".format(
+                              power_dbm, power_dbfs, power_index))
             else:
-                print("    RSRP: (not reported in this indication)")
-
-            # Note: Neighboring cell RSRP (L1M.SS-RSRPNrNbr) is not implemented
-            # in srsRAN — it would require handover measurements.
+                print("    PUSCH power estimate (DU): (not reported)")
 
             # ----- (2) DL Data Volume (RLC Level) -----
             # DRB.RlcSduTransmittedVolumeDL: in kbits (accumulative per granularity period).
@@ -304,7 +301,7 @@ class NetworkMonitorXapp(xAppBase):
                             str(timestamp),
                             self.indication_count,
                             ue_id,
-                            current_rsrp,
+                            current_pusch_power,
                             "{:.6f}".format(current_dl_vol) if isinstance(current_dl_vol, float) else current_dl_vol,
                             current_thp_dl,
                             "{:.3f}".format(current_ta_us) if isinstance(current_ta_us, float) else current_ta_us
@@ -318,7 +315,7 @@ class NetworkMonitorXapp(xAppBase):
             if self.sdl is not None:
                 ue_record = {
                     "ue_id": ue_id,
-                    "rsrp_dbm": current_rsrp if current_rsrp != '' else None,
+                    "pusch_power_dbm": current_pusch_power if current_pusch_power != '' else None,
                     "dl_volume_mb": current_dl_vol if current_dl_vol != '' else None,
                     "dl_throughput_kbps": current_thp_dl if current_thp_dl != '' else None,
                     "timing_advance_us": current_ta_us if current_ta_us != '' else None,
@@ -334,10 +331,10 @@ class NetworkMonitorXapp(xAppBase):
         # Final report summary
         print("\n  [SUMMARY]")
         print("    Connected UEs: {}".format(num_connected_ues))
-        valid_rsrps = [r for r in self.ue_last_rsrp.values() if r is not None]
-        if valid_rsrps:
-            avg_rsrp = sum(valid_rsrps) / len(valid_rsrps)
-            print("    Average RSRP: {:.1f} dBm".format(avg_rsrp))
+        valid_pusch_power = [value for value in self.ue_last_pusch_power.values() if value is not None]
+        if valid_pusch_power:
+            avg_pusch_power = sum(valid_pusch_power) / len(valid_pusch_power)
+            print("    Average PUSCH power estimate: {:.1f} dBm (internal reference)".format(avg_pusch_power))
         total_dl = sum(self.ue_cumulative_dl_volume_mb.values())
         print("    Total Cumulative DL Volume: {:.3f} MB".format(total_dl))
         print("-" * 70)
@@ -346,7 +343,7 @@ class NetworkMonitorXapp(xAppBase):
         if self.sdl is not None:
             cell_summary = {
                 "connected_ues": num_connected_ues,
-                "avg_rsrp_dbm": round(avg_rsrp, 1) if valid_rsrps else None,
+                "avg_pusch_power_dbm": round(avg_pusch_power, 1) if valid_pusch_power else None,
                 "total_dl_volume_mb": round(total_dl, 3),
                 "timestamp": str(timestamp),
                 "indication": self.indication_count,
@@ -374,7 +371,7 @@ class NetworkMonitorXapp(xAppBase):
 
         # Metrics to receive from the DU per connected UE.
         metric_names = [
-            "RSRP",                             # (1) Serving cell RSRP
+            "RSRP",                             # Alias KPM del proveedor para pusch_rsrp_db
             "DRB.RlcSduTransmittedVolumeDL",    # (2) DL Volume (RLC level)
             "DRB.UEThpDl",                      # (3) DL Throughput
             "MNC.UE-TimingAdvance",             # (5) Timing Advance (nativa)
@@ -404,11 +401,17 @@ class NetworkMonitorXapp(xAppBase):
         print("  Report period:   {} ms".format(report_period))
         print("  Granul. period:  {} ms".format(granul_period))
         print("  KPM Style:       4 (per-UE with conditions)")
-        print("  Metrics:         {}".format(", ".join(metric_names)))
+        display_metric_names = [
+            "PUSCH power estimate (KPM alias: RSRP)",
+            "DRB.RlcSduTransmittedVolumeDL",
+            "DRB.UEThpDl",
+            "MNC.UE-TimingAdvance",
+        ]
+        print("  Metrics:         {}".format(", ".join(display_metric_names)))
         print("")
         print("  NOTES on metrics:")
         print("    - Timing Advance (TA): MNC.UE-TimingAdvance expuesta nativamente por la gNB")
-        print("    - Neighbor RSRP: L1M.SS-RSRPNrNbr no implementada en srsRAN")
+        print("    - Potencia PUSCH: el alias KPM RSRP procede de pusch_rsrp_db; no es RSRP DL")
         print("    - SDAP Volume: RLC (DRB.RlcSduTransmittedVolumeDL) usado como proxy")
         print("    - Connected UEs: Derivado del conteo de UE IDs en cada reporte")
         print("=" * 70)
@@ -435,7 +438,7 @@ class NetworkMonitorXapp(xAppBase):
 # =========================================================================
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(
-        description='5G Network Monitor xApp (RSRP, DL Volume, UEs)')
+        description='5G Network Monitor xApp (PUSCH power, DL volume, UEs)')
 
     # -- xApp network parameters --
     # Each xApp needs unique ports if running multiple simultaneously.
@@ -467,9 +470,9 @@ if __name__ == '__main__':
 
     # -- USRP Calibration parameters --
     parser.add_argument("--rx_gain", type=int, default=45,
-                        help="USRP RX gain used for RSRP conversion")
+                        help="USRP RX gain used for the PUSCH-power reference conversion")
     parser.add_argument("--cal_offset", type=int, default=35,
-                        help="Calibration offset to compute RSRP in dBm")
+                        help="Reference offset for the PUSCH-power dBm conversion; not an absolute calibration")
 
     # -- Telemetry Logging parameters --
     parser.add_argument("--csv_output", type=str, default='network_telemetry_log.csv',

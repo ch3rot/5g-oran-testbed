@@ -17,8 +17,8 @@ consultas externas.
 
 | Herramienta      | Argumentos        | Devuelve                                              |
 |------------------|-------------------|------------------------------------------------------|
-| `get_kpis`       | —                 | KPIs de celda: nº de UE, RSRP medio, volumen DL, IDs  |
-| `get_ue_status`  | `ue_id` (entero)  | Métricas del UE: RSRP, avance temporal, throughput…   |
+| `get_kpis`       | —                 | KPIs de celda: nº de UE, estimación media de potencia PUSCH, volumen DL, IDs  |
+| `get_ue_status`  | `ue_id` (entero)  | Métricas del UE: estimación de potencia PUSCH, avance temporal, throughput…   |
 
 ## Construir y levantar el contenedor
 

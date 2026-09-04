@@ -17,7 +17,7 @@
 # por las consultas externas.
 #
 # Herramientas (tools) expuestas:
-#   - get_kpis        : KPIs globales de la celda (nº de UE, RSRP medio, volumen DL).
+#   - get_kpis        : KPIs globales de la celda (nº de UE, estimación media de potencia PUSCH y volumen DL).
 #   - get_ue_status   : métricas de un UE concreto identificado por su ue_id.
 #
 # Uso (dentro del contenedor MCP, conectado a ric_network):
@@ -99,13 +99,13 @@ TOOLS = [
     {
         "name": "get_kpis",
         "description": "Devuelve los KPIs globales de la celda: número de UE conectados, "
-                       "RSRP medio y volumen total de tráfico en descendente.",
+                       "estimación media de potencia PUSCH recibida en la DU y volumen total de tráfico en descendente.",
         "inputSchema": {"type": "object", "properties": {}},
     },
     {
         "name": "get_ue_status",
         "description": "Devuelve las métricas de un equipo de usuario concreto "
-                       "(RSRP, avance temporal, throughput y volumen) por su identificador.",
+                       "(estimación de potencia PUSCH en la DU, avance temporal, throughput y volumen) por su identificador.",
         "inputSchema": {
             "type": "object",
             "properties": {

@@ -181,6 +181,9 @@ services:
       - type: bind
         source: ../../scenario_1ue/results
         target: /opt/results/scenario_1ue
+      - type: bind
+        source: ../../scenario_3ue_grc/results
+        target: /opt/results/scenario_3ue
       # Uncomment if you want to use your local ric-plt-xapp-frame-py copy inside the container
       #- type: bind
       #  source: ./Path/to/your/local/ric-plt-xapp-frame-py

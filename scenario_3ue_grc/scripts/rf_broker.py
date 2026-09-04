@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 # =============================================================================
-# rf_broker.py — GNU Radio Multi-UE RF Channel Broker
+# rf_broker.py — Broker RF virtual GNU Radio para tres UEs
 # =============================================================================
-# Headless script that runs the ZMQ forwarding, summing and channel impairments.
+# Reparte el enlace descendente, suma los flujos I/Q ascendentes y aplica
+# retardos simétricos por UE. La prueba se limita al retardo: todas las
+# ganancias se mantienen en 1.0 para no introducir atenuación adicional.
 # Run with: python3 rf_broker.py
 # =============================================================================
 
@@ -26,19 +28,19 @@ class RFBroker(gr.top_block):
         # ZMQ SUB Source connects to the DU TX publisher
         self.sub_du_tx = zeromq.sub_source(itemsize, vlen, "tcp://127.0.0.2:2000", timeout=100, pass_tags=False, hwm=-1, key="", bind=False)
 
-        # DL Channel UE 1 (Cercano - 750m)
+        # UE 1: 58 muestras por sentido (2.517 us por sentido).
         self.delay_dl_ue1 = blocks.delay(itemsize, 58)
         self.gain_dl_ue1 = blocks.multiply_const_cc(1.0)
         self.pub_ue1_rx = zeromq.pub_sink(itemsize, vlen, "tcp://127.0.0.3:2000", timeout=100, pass_tags=False, hwm=-1, key="", drop_on_hwm=True, bind=True)
 
-        # DL Channel UE 2 (Medio - 1500m)
+        # UE 2: 115 muestras por sentido (4.991 us por sentido).
         self.delay_dl_ue2 = blocks.delay(itemsize, 115)
-        self.gain_dl_ue2 = blocks.multiply_const_cc(0.5)
+        self.gain_dl_ue2 = blocks.multiply_const_cc(1.0)
         self.pub_ue2_rx = zeromq.pub_sink(itemsize, vlen, "tcp://127.0.0.4:2000", timeout=100, pass_tags=False, hwm=-1, key="", drop_on_hwm=True, bind=True)
 
-        # DL Channel UE 3 (Lejano - 2250m)
+        # UE 3: 173 muestras por sentido (7.509 us por sentido).
         self.delay_dl_ue3 = blocks.delay(itemsize, 173)
-        self.gain_dl_ue3 = blocks.multiply_const_cc(0.2)
+        self.gain_dl_ue3 = blocks.multiply_const_cc(1.0)
         self.pub_ue3_rx = zeromq.pub_sink(itemsize, vlen, "tcp://127.0.0.5:2000", timeout=100, pass_tags=False, hwm=-1, key="", drop_on_hwm=True, bind=True)
 
         # DL Connections
@@ -55,17 +57,17 @@ class RFBroker(gr.top_block):
         self.sub_ue2_tx = zeromq.sub_source(itemsize, vlen, "tcp://127.0.0.4:2001", timeout=100, pass_tags=False, hwm=-1, key="", bind=True)
         self.sub_ue3_tx = zeromq.sub_source(itemsize, vlen, "tcp://127.0.0.5:2001", timeout=100, pass_tags=False, hwm=-1, key="", bind=True)
 
-        # UL Channel UE 1 (Cercano)
+        # UE 1: mismo retardo en el enlace ascendente.
         self.delay_ul_ue1 = blocks.delay(itemsize, 58)
         self.gain_ul_ue1 = blocks.multiply_const_cc(1.0)
 
-        # UL Channel UE 2 (Medio)
+        # UE 2: mismo retardo en el enlace ascendente.
         self.delay_ul_ue2 = blocks.delay(itemsize, 115)
-        self.gain_ul_ue2 = blocks.multiply_const_cc(0.5)
+        self.gain_ul_ue2 = blocks.multiply_const_cc(1.0)
 
-        # UL Channel UE 3 (Lejano)
+        # UE 3: mismo retardo en el enlace ascendente.
         self.delay_ul_ue3 = blocks.delay(itemsize, 173)
-        self.gain_ul_ue3 = blocks.multiply_const_cc(0.2)
+        self.gain_ul_ue3 = blocks.multiply_const_cc(1.0)
 
         # Summation block (Add)
         self.ul_summer = blocks.add_cc(vlen)
@@ -79,6 +81,8 @@ class RFBroker(gr.top_block):
         self.connect((self.sub_ue3_tx, 0), (self.delay_ul_ue3, 0), (self.gain_ul_ue3, 0), (self.ul_summer, 2))
         self.connect((self.ul_summer, 0), (self.pub_du_rx, 0))
 
+        print("[Broker] Retardos por sentido: UE1=58 (2.517 us), UE2=115 (4.991 us), UE3=173 (7.509 us).")
+        print("[Broker] Ganancias de las tres ramas: 1.0.")
         print("[Broker] GNU Radio flowgraph initialized successfully.")
 
 def main():

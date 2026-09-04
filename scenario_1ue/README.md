@@ -1,40 +1,40 @@
-# scenario_1ue — Single UE simulation
+# Escenario 1 — un UE virtual y validación de Timing Advance
 
-One srsUE connected to a 3-node O-RAN split (CU-CP + CU-UP + DU) via ZeroMQ,
-with Open5GS as the 5G core and the Near-RT RIC + xApp collecting KPM metrics.
+Este escenario conecta un srsUE a la DU de srsRAN mediante ZeroMQ. En el arranque
+normal, los extremos radio son los de `ue1.conf` y `srsdu.yaml`; no se modela
+propagación. Por ello sirve para comprobar la asociación, la conectividad con el
+núcleo y la suscripción E2, pero no para inferir una distancia física.
 
-## Network parameters
+## Métricas solicitadas por la xApp
 
-| Parameter | Value |
-|-----------|-------|
-| RAN architecture | O-RAN split: CU-CP + CU-UP + DU |
-| RF frontend | ZeroMQ (virtual, no hardware) |
-| Band | 3 (FDD) |
-| DL ARFCN | 368500 → DL 1842.5 MHz / UL 1747.5 MHz |
-| Bandwidth | 20 MHz |
-| SCS | 15 kHz |
-| PRBs | 106 |
-| PLMN | 00101 (MCC=001, MNC=01) |
-| TAC | 7 |
-| MCS table | QAM64 (DL + UL) |
+La xApp solicita un informe E2SM-KPM Style 4 al nodo DU. Una indicación puede
+contener por UE: potencia PUSCH estimada en la DU, volumen y caudal DL de RLC,
+número de UE derivados y `MNC.UE-TimingAdvance`. La xApp no genera datos por sí
+misma: solo registra una fila al recibir una indicación de la DU.
 
-## UE parameters
+`MNC.UE-TimingAdvance` se publica en nanosegundos desde el fork de srsRAN. Es el
+avance acumulado que comienza con el comando del RAR y se actualiza con las
+correcciones MAC CE. No corresponde al error temporal residual de capa física.
 
-| Parameter | Value |
-|-----------|-------|
-| IMSI | 001010123456780 |
-| K | 00112233445566778899aabbccddeeff |
-| OPc | 63BFA50EE6523365FF14C1F45F88737D |
-| APN | srsapn |
-| IP | 10.45.1.2 (static) |
-| Netns | ue1 |
+## Canal controlado con GNU Radio
 
-## Metrics collected by xApp
+La validación de TA usa un broker externo porque el canal ZeroMQ directo no
+introduce un retardo controlable por cada sentido. El flujo es:
 
-| Metric | Source | Notes |
-|--------|--------|-------|
-| RSRP | KPM (DU) | Synthetic in ZMQ simulation |
-| DL throughput | KPM `DRB.UEThpDl` | kbps per UE |
-| DL volume | KPM `DRB.RlcSduTransmittedVolumeDL` | RLC level (proxy for SDAP) |
-| Active UEs | Derived from KPM Style 4 report | Count of UE IDs per indication |
-| Timing Advance | Log parser (`Alvaro-scripts`) | Not available via KPM in srsRAN |
+```text
+DU REQ source → Delay DL → UE REP sink
+UE REQ source → Delay UL → DU REP sink
+```
+
+`single_ue_grc_delay_broker.py` implementa ese flujo. El bloque `Delay` recibe
+un número entero de muestras; con `f_s = 23,04 MS/s`, 2,5 µs se convierten en 58
+muestras y 5 µs en 115. El retardo de ida y vuelta es el doble del valor aplicado
+por sentido. La campaña se ejecuta desde la raíz del repositorio:
+
+```bash
+sudo scenario_1ue/scripts/run_grc_ta_campaign.sh
+```
+
+Antes de ejecutarla, inicie el núcleo y el RIC, y asegúrese de que no haya CU, DU,
+UE ni broker activos. Los archivos de salida se crean en `results/grc_smoke/`,
+que se excluye de Git.

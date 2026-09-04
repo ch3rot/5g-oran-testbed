@@ -1,115 +1,107 @@
-# MainProject — 5G O-RAN Testbed
+# MainProject — banco de pruebas 5G O-RAN
 
-End-to-end 5G testbed with O-RAN split architecture (CU-CP + CU-UP + DU),
-Open5GS core, Near-RT RIC, and xApp for KPM telemetry. All running on a single
-host using ZeroMQ as the virtual RF layer.
+Repositorio de referencia del banco de pruebas usado en el trabajo: un gNodeB
+srsRAN Project desagregado (CU-CP, CU-UP y DU), el núcleo 5G Open5GS, el Near-RT
+RIC de O-RAN Software Community y una xApp que recibe indicaciones E2SM-KPM.
 
----
+El repositorio contiene **código, configuración y guías reproducibles**. Los CSV,
+trazas, capturas de pantalla, directorios de resultados, cachés y credenciales
+locales están excluidos deliberadamente.
 
-## Folder structure
+## Escenarios incluidos
 
-```
-MainProject/
-├── .env.example                ← Template for local srsRAN binary paths
-├── .env                        ← Local binary paths (git-ignored, optional)
-├── shared/
-│   ├── open5gs/                ← Open5GS 5GC Docker setup
-│   ├── ric/                    ← Near-RT RIC Docker setup (O-RAN SC)
-│   ├── config/                 ← Shared configurations (srscu.yaml)
-│   └── scripts/
-│       ├── 01_start_core.sh    ← Start Open5GS (takes subscribers.csv as arg)
-│       ├── 02_start_ric.sh     ← Start RIC
-│       ├── 03_start_cu.sh      ← Start combined CU (shared across scenarios)
-│       ├── stop_all.sh         ← Stop everything
-│       └── traffic/
-│           ├── iperf_dl.sh     ← DL traffic test
-│           └── iperf_ul.sh     ← UL traffic test
-└── scenario_1ue/
-    ├── subscribers.csv         ← UE credentials (auto-loaded by Open5GS)
-    ├── config/                 ← srsdu / ue1 configs
-    └── scripts/
-        ├── 05_start_du.sh      ← Start DU
-        ├── 06_setup_netns.sh   ← one-time netns creation
-        ├── 07_start_ue1.sh     ← Start srsUE
-        └── 08_start_xapp.sh    ← Start custom xApp
-```
+| Directorio | Finalidad | Interfaz radio |
+|---|---|---|
+| `scenario_1ue` | Acceso de un UE y validación controlada del Timing Advance (TA). | ZeroMQ; GNU Radio solo en la validación de TA. |
+| `scenario_3ue_grc` | Asociación concurrente de tres UEs. | Broker GNU Radio sobre ZeroMQ. |
+| `scenario_usrp` | Maqueta con terminal comercial y USRP B210. | Radiofrecuencia. |
 
----
+La xApp pide el informe E2SM-KPM Style 4 al nodo DU y procesa, cuando la DU
+emite una indicación, la potencia PUSCH estimada, el caudal DL, el número de UE
+y `MNC.UE-TimingAdvance`. Este último se expone en nanosegundos por el fork de
+srsRAN incluido como referencia aparte.
 
-## Configuration & Prerequisites
+## Preparación local
 
-By default, the simulation launch scripts expect the srsRAN binaries (`srscucp`, `srscuup`, `srsdu`, `srsue`) to be installed system-wide and available in the system `$PATH` (e.g. in `/usr/local/bin`).
-
-If you are developing locally and want to use binaries compiled in a custom directory (without installing them system-wide):
-1. Copy `.env.example` to `.env`:
-   ```bash
-   cp .env.example .env
-   ```
-2. Edit `.env` and uncomment/modify the paths pointing to your local builds.
-
-The `.env` file is git-ignored to prevent machine-specific paths from being committed.
-
----
-
-## Execution order — scenario_1ue
-
-Open **one terminal per component** and run in this order:
-
-| Step | Script | Wait for |
-|------|--------|----------|
-| 1 | `shared/scripts/01_start_core.sh scenario_1ue/subscribers.csv` | Container healthy (WebUI at :9999) |
-| 2 | `shared/scripts/02_start_ric.sh` | All RIC containers up |
-| 3 | `shared/scripts/03_start_cu.sh` | `N2 setup successful` + `AMF connected` |
-| 4 | `scenario_1ue/scripts/05_start_du.sh` | `F1 Setup Response` + `E2 Setup Response` |
-| 5 | `scenario_1ue/scripts/06_setup_netns.sh` | (one-time, instant) |
-| 6 | `scenario_1ue/scripts/07_start_ue1.sh` | `PDU Session Establishment successful` |
-| 7 | `scenario_1ue/scripts/08_start_xapp.sh` | Per-UE metric output appears |
-
-After UE attaches (step 6), add routing once:
-```bash
-sudo ip ro add 10.45.0.0/16 via 10.53.1.2
-sudo ip netns exec ue1 ip route add default via 10.45.1.1 dev tun_srsue
-```
-
----
-
-## Traffic tests
+1. Instale Docker Compose, GNU Radio (solo para los escenarios con broker),
+   srsRAN Project, srsRAN 4G con soporte ZeroMQ y las dependencias Python de la xApp.
+2. Copie `.env.example` a `.env` y defina `SRSCU`, `SRSDU` y `SRSUE` si los binarios
+   no están instalados en el `PATH`.
+3. Cree los CSV locales de abonados desde sus plantillas. Los valores del CSV deben
+   coincidir con la sección `[usim]` de cada fichero de UE:
 
 ```bash
-# Downlink (network → UE), 60s, 10 Mbps
+cp scenario_1ue/subscribers.example.csv scenario_1ue/subscribers.csv
+cp scenario_3ue_grc/config/subscribers_grc.example.csv scenario_3ue_grc/config/subscribers_grc.csv
+cp scenario_usrp/config/subscribers.example.csv scenario_usrp/config/subscribers.csv
+```
+
+## Arranque manual: escenario de un UE
+
+Use una terminal por componente. Esta secuencia permite fotografiar las ventanas
+y conservar los mensajes de cada capa.
+
+| Terminal | Orden | Comando | Mensaje que conviene esperar |
+|---|---:|---|---|
+| A | 1 | `shared/scripts/01_start_core.sh scenario_1ue/subscribers.csv virtual` | contenedor `open5gs_5gc` saludable |
+| B | 2 | `shared/scripts/02_start_ric.sh` | todos los contenedores RIC en ejecución |
+| C | 3 | `shared/scripts/03_start_cu.sh` | conexión NGAP/N2 con el AMF |
+| D | 4 | `scenario_1ue/scripts/05_start_du.sh` | configuración F1 y E2 completada |
+| E | 5 | `scenario_1ue/scripts/06_setup_netns.sh` | espacio de nombres `ue1` creado o existente |
+| F | 6 | `scenario_1ue/scripts/08_start_xapp.sh` | suscripción E2SM-KPM aceptada |
+| G | 7 | `scenario_1ue/scripts/07_start_ue1.sh` | acceso aleatorio y conexión RRC/NAS |
+
+El núcleo y el RIC se ejecutan en segundo plano. Para observar sus registros en
+terminales adicionales se puede usar:
+
+```bash
+docker logs -f open5gs_5gc
+docker logs -f ric_e2term
+docker logs -f ric_submgr
+```
+
+La xApp genera una fila únicamente cuando recibe una indicación KPM de la DU; la
+periodicidad solicitada no garantiza una fila en cada intervalo. Para producir
+tráfico de bajada tras el registro del UE:
+
+```bash
 shared/scripts/traffic/iperf_dl.sh ue1 60 10M
-
-# Uplink (UE → network), 60s, 5 Mbps
-shared/scripts/traffic/iperf_ul.sh ue1 60 5M
 ```
 
----
+Los cuatro sitios más útiles para una captura son: el establecimiento N2 en la
+CU, el establecimiento F1/E2 en la DU, el acceso RACH/RRC en el UE y la
+confirmación de suscripción o una indicación en la xApp. Los registros completos
+se guardan localmente bajo `scenario_*/results/` y no se versionan.
 
-## Stop everything
+## Validación controlada de TA
+
+No ejecute esta campaña mientras el escenario manual esté activo. Con Open5GS y
+el RIC ya levantados, el script crea un canal de GNU Radio con un retardo simétrico
+por sentido, arranca CU, DU y UE, y conserva sus resultados en un directorio local
+ignorado por Git:
+
+```bash
+sudo scenario_1ue/scripts/run_grc_ta_campaign.sh
+```
+
+Los puntos son 0, 2,5 y 5 µs de retardo por sentido. El script compara el comando
+TA observado en el RAR con el valor cuantizado a partir de las muestras realmente
+insertadas y declara el resultado concluyente cuando la diferencia no supera un
+escalón. Consulte `scenario_1ue/README.md` para la topología del broker.
+
+## Otros escenarios
+
+- `scenario_3ue_grc/README.md` explica la asociación simultánea de tres UE con
+  el broker de GNU Radio.
+- `scenario_usrp/README.md` describe los pasos para la USRP B210 y un terminal
+  comercial. No presupone que las medidas históricas estén presentes en el repositorio.
+- `MCP/README.md` documenta el servidor MCP y sus pruebas unitarias.
+
+## Detención
 
 ```bash
 shared/scripts/stop_all.sh
 ```
 
----
-
-## Adding a new scenario
-
-1. Copy `scenario_1ue/` → `scenario_Xue/`
-2. Add UE rows to the new `subscribers.csv`
-3. Add UE config files (`ue2.conf`, `ue3.conf`, …) with unique IMSI, ZMQ ports, netns
-4. Update `06_setup_netns.sh` to create ue2, ue3, …
-5. For 2+ UEs: install GNU Radio and use the ZMQ broker (see srsRAN docs)
-
----
-
-## Key networking addresses
-
-| Component | Address |
-|-----------|---------|
-| Open5GS AMF (NGAP) | `10.53.1.2:38412` |
-| Open5GS WebUI | `http://localhost:9999` |
-| RIC e2term | `127.0.0.1:36421` (SCTP) |
-| RIC submgr | `10.0.2.13:8088` |
-| UE PDU session subnet | `10.45.1.0/24` |
-| UE1 static IP | `10.45.1.2` |
+El script detiene procesos srsRAN, brokers GNU Radio y servicios Docker. Conserva
+los espacios de nombres de red para la siguiente ejecución.

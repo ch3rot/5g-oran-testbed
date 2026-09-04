@@ -58,9 +58,10 @@
 #       We count the number of UE IDs in each indication to derive the number
 #       of active UEs.
 #
-#   (5) Timing Advance (TA) — NOT implemented in srsRAN.
-#       The metric L1M.ATADist exists in 3GPP TS 28.552 but the srsRAN gNB
-#       does not expose it via KPM. Documented as a limitation.
+#   (5) Timing Advance (TA) — Implemented via srsRAN source patch.
+#       Exposed as "MNC.UE-TimingAdvance" in nanoseconds. It represents
+#       the absolute accumulated Timing Advance (RAR initial timing +
+#       closed-loop MAC CE delta corrections) tracking the timing of each UE.
 #
 # RUNNING:
 # --------

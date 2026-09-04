@@ -1,0 +1,17 @@
+#
+# subscribers.csv — scenario_1ue
+#
+# Format: Name,IMSI,Key,OP_Type,OP/OPc,AMF,QCI,IP_alloc
+#
+# Name     : human-readable label (ignored by the core)
+# IMSI     : 15-digit International Mobile Subscriber Identity
+# Key      : 128-bit authentication key K (hex)
+# OP_Type  : "opc" (ciphered) or "op" (plain operator code)
+# OP/OPc   : 128-bit operator variant key (hex)
+# AMF      : Authentication Management Field (hex)
+# QCI      : QoS Class Identifier for default bearer
+# IP_alloc : static IP assigned to the UE PDU session
+#
+# These credentials must match exactly what is configured in ue1.conf [usim].
+#
+ue01,001010123456780,00112233445566778899aabbccddeeff,opc,63BFA50EE6523365FF14C1F45F88737D,8000,9,10.45.1.2

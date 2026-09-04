@@ -1,11 +1,21 @@
+# Configuración local y credenciales de abonados
 .env
-__pycache__/
-*.pyc
+shared/ric/.env
+scenario_1ue/subscribers.csv
+scenario_3ue_grc/config/subscribers_grc.csv
+scenario_usrp/config/subscribers.csv
+scenario_usrp/subscribers.json
 
-# Credenciales de abonados (SIM): no versionar
-subscribers.csv
-subscribers_grc.csv
-subscribers.json
-
-# Artefactos de ejecución
+# Resultados y trazas de ejecución (se conservan fuera del repositorio)
+**/results/
+*.log
+*.pcap
 network_telemetry_log.csv
+
+# Cachés y artefactos de Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Salidas de herramientas locales
+graphify-out/

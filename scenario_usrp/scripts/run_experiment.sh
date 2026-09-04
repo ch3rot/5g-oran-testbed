@@ -55,42 +55,56 @@ echo -e "\r  Idle profiling complete.                      "
 echo ""
 
 # 2. Downlink traffic test
-echo "--- STEP 2: Downlink Traffic Test (Network -> UE) ---"
-# Detect UE IP
-UE_IP=$(docker logs open5gs_5gc 2>/dev/null | tr -d '\r' | grep -i "srsapn" | grep -oE "10\.45\.[0-9]+\.[0-9]+" | tail -n 1 || true)
-if [ -z "${UE_IP}" ]; then
-  echo "WARNING: Could not auto-detect physical UE IP from Open5GS logs."
-  echo "         Please verify the UE is attached."
-  read -p "Enter Physical UE IP manually (e.g. 10.45.1.3): " UE_IP
+echo "--- STEP 2: Downlink Traffic Test (Network -> UEs) ---"
+# Detect UE IPs
+echo "Detecting active UE IPs from Open5GS logs..."
+RAW_IPS=$(docker logs open5gs_5gc 2>/dev/null | tr -d '\r' | grep -i "srsapn" | grep -oE "10\.45\.[0-9]+\.[0-9]+" | sort -u || true)
+UE_IPS=()
+for IP in ${RAW_IPS}; do
+  UE_IPS+=("${IP}")
+done
+
+if [ ${#UE_IPS[@]} -eq 0 ]; then
+  echo "WARNING: Could not auto-detect physical UE IPs from Open5GS logs."
+  read -p "Enter Physical UE IPs manually (separated by space, e.g. 10.45.1.2 10.45.1.5): " -a UE_IPS
 fi
 
-echo "  Target UE IP: ${UE_IP}"
-echo "  INSTRUCTIONS FOR PHONE:"
-echo "    1. Open iperf3 app on the phone."
-echo "    2. Start it in SERVER mode on port ${PORT}."
+echo "  Target UE IPs: ${UE_IPS[*]}"
+echo "  INSTRUCTIONS FOR PHONES:"
+PORT_IDX=0
+for IP in "${UE_IPS[@]}"; do
+  PORT=$((5200 + ++PORT_IDX))
+  echo "    * Phone (${IP}): Start iperf3 in SERVER mode on port ${PORT}"
+done
 echo ""
-read -p "  Press [ENTER] once the iperf3 server is running on the phone..."
-echo "  Running downlink traffic test. Logging to results..."
-iperf3 -c "${UE_IP}" -p "${PORT}" -t "${DURATION}" -u -b "${BW}" -i 1 > "${SCENARIO_DIR}/iperf_dl.log" 2>&1 || {
-  echo "  WARNING: Downlink iperf encountered errors. Check iperf_dl.log"
-}
-echo "  Downlink traffic test complete."
+read -p "  Press [ENTER] once all iperf3 servers are running on the phones..."
+echo "  Running parallel downlink traffic tests..."
+PORT_IDX=0
+for IP in "${UE_IPS[@]}"; do
+  PORT=$((5200 + ++PORT_IDX))
+  iperf3 -c "${IP}" -p "${PORT}" -t "${DURATION}" -u -b "${BW}" -i 1 > "${SCENARIO_DIR}/iperf_dl_${IP}.log" 2>&1 &
+done
+wait
+echo "  Downlink traffic tests complete. Logs saved as iperf_dl_<IP>.log"
 echo ""
 
 # 3. Uplink traffic test
-echo "--- STEP 3: Uplink Traffic Test (UE -> Network) ---"
-echo "  INSTRUCTIONS FOR PHONE:"
-echo "    1. Stop the server mode on the phone."
-echo "    2. Set target address to: ${GATEWAY_IP}"
-echo "    3. Set port to: ${PORT}"
-echo "    4. Configure as CLIENT, protocol UDP, bandwidth ${BW}, duration ${DURATION}s."
-echo "    5. Start the test on the phone."
+echo "--- STEP 3: Uplink Traffic Test (UEs -> Network) ---"
+echo "  INSTRUCTIONS FOR PHONES:"
+PORT_IDX=0
+for IP in "${UE_IPS[@]}"; do
+  PORT=$((5200 + ++PORT_IDX))
+  echo "    * Phone (${IP}): Stop server. Run as CLIENT targeting ${GATEWAY_IP}, port ${PORT}, UDP, bw ${BW}, duration ${DURATION}s."
+done
 echo ""
-echo "  Starting iperf3 server on host. Waiting for phone to connect..."
-timeout $((DURATION + 10)) iperf3 -s -p "${PORT}" --one-off > "${SCENARIO_DIR}/iperf_ul.log" 2>&1 || {
-  echo "  WARNING: Uplink iperf server timed out or encountered errors. Check iperf_ul.log"
-}
-echo "  Uplink traffic test complete."
+echo "  Starting parallel iperf3 servers on host..."
+PORT_IDX=0
+for IP in "${UE_IPS[@]}"; do
+  PORT=$((5200 + ++PORT_IDX))
+  timeout $((DURATION + 15)) iperf3 -s -p "${PORT}" --one-off > "${SCENARIO_DIR}/iperf_ul_${IP}.log" 2>&1 &
+done
+wait
+echo "  Uplink traffic tests complete. Logs saved as iperf_ul_<IP>.log"
 echo ""
 
 # 4. Slice xApp Telemetry CSV
@@ -113,9 +127,9 @@ fi
 echo ""
 echo "============================================================"
 echo "  Experiment '${SCENARIO}' successfully completed!"
-echo "  Saved files:"
-echo "    - ${SCENARIO_DIR}/iperf_dl.log"
-echo "    - ${SCENARIO_DIR}/iperf_ul.log"
-echo "    - ${SCENARIO_DIR}/xapp_telemetry.csv"
-echo "============================================================"
+  echo "  Saved files:"
+  echo "    - ${SCENARIO_DIR}/iperf_dl_<IP>.log (per UE)"
+  echo "    - ${SCENARIO_DIR}/iperf_ul_<IP>.log (per UE)"
+  echo "    - ${SCENARIO_DIR}/xapp_telemetry.csv"
+  echo "============================================================"
 echo ""

@@ -178,6 +178,9 @@ services:
       - type: bind
         source: ./xApps/python
         target: /opt/xApps
+      - type: bind
+        source: ../../scenario_1ue/results
+        target: /opt/results/scenario_1ue
       # Uncomment if you want to use your local ric-plt-xapp-frame-py copy inside the container
       #- type: bind
       #  source: ./Path/to/your/local/ric-plt-xapp-frame-py

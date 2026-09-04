@@ -402,7 +402,7 @@ class NetworkMonitorXapp(xAppBase):
         print("  Granul. period:  {} ms".format(granul_period))
         print("  KPM Style:       4 (per-UE with conditions)")
         display_metric_names = [
-            "PUSCH power estimate (KPM alias: RSRP)",
+            "PUSCH power estimate at DU",
             "DRB.RlcSduTransmittedVolumeDL",
             "DRB.UEThpDl",
             "MNC.UE-TimingAdvance",
@@ -411,7 +411,7 @@ class NetworkMonitorXapp(xAppBase):
         print("")
         print("  NOTES on metrics:")
         print("    - Timing Advance (TA): MNC.UE-TimingAdvance expuesta nativamente por la gNB")
-        print("    - Potencia PUSCH: el alias KPM RSRP procede de pusch_rsrp_db; no es RSRP DL")
+        print("    - Potencia PUSCH: estimación interna de la DU; no es una medida de potencia DL")
         print("    - SDAP Volume: RLC (DRB.RlcSduTransmittedVolumeDL) usado como proxy")
         print("    - Connected UEs: Derivado del conteo de UE IDs en cada reporte")
         print("=" * 70)

@@ -27,8 +27,8 @@ services:
       - SUBSCRIBER_DB=subscriber_db.csv
     volumes:
       # Mount the scenario-specific subscriber CSV into the container.
-      # SUBSCRIBER_CSV must be set as an env var before calling docker compose.
-      - ${SUBSCRIBER_CSV}:/open5gs/subscriber_db.csv
+      # Si no se indica, se usa una plantilla solo para validar comandos Compose.
+      - ${SUBSCRIBER_CSV:-../../scenario_1ue/subscribers.example.csv}:/open5gs/subscriber_db.csv
       - ${OPEN5GS_CONFIG:-./config/open5gs-5gc.yml}:/open5gs/open5gs-5gc.yml.in
     privileged: true
     ports:

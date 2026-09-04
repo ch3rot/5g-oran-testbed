@@ -460,9 +460,9 @@ if __name__ == '__main__':
                         help="RAN Function ID (2=KPM, 3=RC, 4=CCC)")
 
     # -- Periodicity parameters --
-    parser.add_argument("--report_period", type=int, default=5000,
+    parser.add_argument("--report_period", type=int, default=1000,
                         help="KPM report period in ms")
-    parser.add_argument("--granul_period", type=int, default=5000,
+    parser.add_argument("--granul_period", type=int, default=1000,
                         help="Measurement granularity period in ms")
 
     # -- USRP Calibration parameters --

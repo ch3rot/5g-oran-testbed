@@ -22,8 +22,8 @@ RIC_DIR="$(realpath "${SCRIPT_DIR}/../../shared/ric")"
 
 # Default xApp parameters (override via env vars)
 E2_NODE_ID="${E2_NODE_ID:-gnbd_001_001_00019b_0}"
-REPORT_PERIOD="${REPORT_PERIOD:-5000}"
-GRANUL_PERIOD="${GRANUL_PERIOD:-5000}"
+REPORT_PERIOD="${REPORT_PERIOD:-1000}"
+GRANUL_PERIOD="${GRANUL_PERIOD:-1000}"
 CSV_OUTPUT="${CSV_OUTPUT:-/opt/results/scenario_1ue/manual_capture.csv}"
 
 mkdir -p "${RIC_DIR}/../../scenario_1ue/results"

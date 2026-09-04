@@ -30,6 +30,13 @@ if [ -f "${ROOT_DIR}/.env" ]; then
 fi
 
 SRSUE="${SRSUE:-srsue}"
+# A locally compiled srsUE loads its RF plugins from the build tree. sudo
+# clears LD_LIBRARY_PATH, so pass this path explicitly at execution time.
+SRSUE_BUILD_DIR="$(realpath "$(dirname "${SRSUE}")/../.." 2>/dev/null || true)"
+SRSUE_RF_LIB_DIR="${SRSUE_BUILD_DIR}/lib/src/phy/rf"
+if [[ ! -d "${SRSUE_RF_LIB_DIR}" ]]; then
+  SRSUE_RF_LIB_DIR=""
+fi
 NS="ue1"
 
 # Start background routing helper to configure default route inside netns 
@@ -59,4 +66,4 @@ echo "  Netns  : ${NS}"
 echo "============================================================"
 echo ""
 
-sudo "${SRSUE}" "${CONFIG}"
+sudo env LD_LIBRARY_PATH="${SRSUE_RF_LIB_DIR}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" "${SRSUE}" "${CONFIG}"

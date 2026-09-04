@@ -38,7 +38,7 @@ fi
 
 echo ""
 echo "  [3/3] Núcleo Open5GS"
-if (cd "${OPEN5GS_DIR}" && docker compose down); then
+if (cd "${OPEN5GS_DIR}" && SUBSCRIBER_CSV="${OPEN5GS_DIR}/../../scenario_1ue/subscribers.example.csv" docker compose down); then
   echo "       Open5GS detenido"
 else
   echo "       Docker devolvió un error al bajar Open5GS; se detienen contenedores remanentes."

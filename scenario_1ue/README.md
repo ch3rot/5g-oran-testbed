@@ -36,5 +36,21 @@ sudo scenario_1ue/scripts/run_grc_ta_campaign.sh
 ```
 
 Antes de ejecutarla, inicie el núcleo y el RIC, y asegúrese de que no haya CU, DU,
-UE ni broker activos. Los archivos de salida se crean en `results/grc_smoke/`,
-que se excluye de Git.
+UE ni broker activos. Los archivos de salida se crean en `results/grc_smoke/`.
+Ese directorio de trabajo se excluye de Git.
+
+## Evidencia incluida
+
+La carpeta `results/validated/` conserva únicamente los datos utilizados en el
+trabajo:
+
+- `zmq_direct/xapp_telemetry.csv`: sesión de un UE con ZeroMQ directo. El nombre
+  histórico de la columna `rsrp_dbm` corresponde a la estimación de potencia
+  PUSCH de la DU; en este canal es un valor sintético y no un RSRP descendente.
+- `ta_controlled/campaign_summary.csv`: comparación entre el retardo nominal y
+  el comando RAR observado.
+- `ta_controlled/ta_events_*.csv`: eventos RAR extraídos por la campaña.
+- `ta_controlled/du_*.log`: registros mínimos de la DU que contienen la
+  estimación PRACH y el comando TA de cada punto.
+
+Las demás trazas generadas durante el diagnóstico no se versionan.

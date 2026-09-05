@@ -4,16 +4,16 @@ Repositorio de referencia del banco de pruebas usado en el trabajo: un gNodeB
 srsRAN Project desagregado (CU-CP, CU-UP y DU), el núcleo 5G Open5GS, el Near-RT
 RIC de O-RAN Software Community y una xApp que recibe indicaciones E2SM-KPM.
 
-El repositorio contiene **código, configuración y guías reproducibles**. Los CSV,
-trazas, capturas de pantalla, directorios de resultados, cachés y credenciales
-locales están excluidos deliberadamente.
+El repositorio contiene **código, configuración, guías reproducibles y la
+evidencia mínima utilizada en el trabajo**. Las credenciales, las cachés y las
+salidas generadas por nuevas ejecuciones permanecen excluidas.
 
 ## Escenarios incluidos
 
 | Directorio | Finalidad | Interfaz radio |
 |---|---|---|
 | `scenario_1ue` | Acceso de un UE y validación controlada del Timing Advance (TA). | ZeroMQ; GNU Radio solo en la validación de TA. |
-| `scenario_3ue_grc` | Asociación concurrente de tres UEs. | Broker GNU Radio sobre ZeroMQ. |
+| `scenario_3ue_grc` | Configuración experimental para tres UEs; requiere validar el transporte I/Q antes de usarla como campaña reproducible. | Broker GNU Radio sobre ZeroMQ. |
 | `scenario_usrp` | Maqueta con terminal comercial y USRP B210. | Radiofrecuencia. |
 
 La xApp pide el informe E2SM-KPM Style 4 al nodo DU y procesa, cuando la DU
@@ -70,8 +70,9 @@ shared/scripts/traffic/iperf_dl.sh ue1 60 10M
 
 Los cuatro sitios más útiles para una captura son: el establecimiento N2 en la
 CU, el establecimiento F1/E2 en la DU, el acceso RACH/RRC en el UE y la
-confirmación de suscripción o una indicación en la xApp. Los registros completos
-se guardan localmente bajo `scenario_*/results/` y no se versionan.
+confirmación de suscripción o una indicación en la xApp. Las nuevas ejecuciones
+se guardan localmente bajo `scenario_*/results/`; solo se versiona la selección
+indicada más adelante.
 
 ## Validación controlada de TA
 
@@ -91,11 +92,23 @@ escalón. Consulte `scenario_1ue/README.md` para la topología del broker.
 
 ## Otros escenarios
 
-- `scenario_3ue_grc/README.md` explica la asociación simultánea de tres UE con
-  el broker de GNU Radio.
+- `scenario_3ue_grc/README.md` documenta el estado experimental del broker de
+  tres UE y las condiciones pendientes de validación.
 - `scenario_usrp/README.md` describe los pasos para la USRP B210 y un terminal
-  comercial. No presupone que las medidas históricas estén presentes en el repositorio.
+  comercial.
 - `MCP/README.md` documenta el servidor MCP y sus pruebas unitarias.
+
+## Evidencia conservada
+
+- `scenario_1ue/results/validated/zmq_direct/` contiene la telemetría de la
+  integración directa con un UE.
+- `scenario_1ue/results/validated/ta_controlled/` contiene el resumen, los
+  eventos RAR y los registros de DU de la validación con retardos controlados.
+- `scenario_usrp/results/` contiene los CSV de telemetría y las salidas de
+  `iperf3` de las cuatro posiciones de la campaña con USRP B210.
+
+Los demás registros de diagnóstico y los resultados de intentos incompletos no
+forman parte del repositorio.
 
 ## Detención
 

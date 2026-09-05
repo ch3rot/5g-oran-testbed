@@ -1,0 +1,2 @@
+timestamp_utc,rnti,event_type,ta_cmd,delta_tc,accumulated_ns
+2026-09-04T16:13:26.797Z,0x4601,RAR_REGISTER,0,0,

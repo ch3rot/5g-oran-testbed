@@ -6,7 +6,7 @@ scenario_3ue_grc/config/subscribers_grc.csv
 scenario_usrp/config/subscribers.csv
 scenario_usrp/subscribers.json
 
-# Resultados y trazas de ejecución (se conservan fuera del repositorio)
+# Resultados y trazas generados durante nuevas ejecuciones
 **/results/
 *.log
 *.pcap
@@ -19,3 +19,11 @@ __pycache__/
 
 # Salidas de herramientas locales
 graphify-out/
+
+# Evidencia mínima que sustenta los resultados publicados
+!scenario_1ue/results/
+scenario_1ue/results/*
+!scenario_1ue/results/validated/
+!scenario_1ue/results/validated/**
+!scenario_usrp/results/
+!scenario_usrp/results/**

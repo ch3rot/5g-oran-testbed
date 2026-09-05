@@ -1,0 +1,3 @@
+# Preserve raw experimental output byte-for-byte and keep it out of textual diffs.
+scenario_1ue/results/** -text -diff
+scenario_usrp/results/** -text -diff

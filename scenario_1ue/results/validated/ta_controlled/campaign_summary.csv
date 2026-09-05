@@ -1,0 +1,4 @@
+delay_per_direction_us,delay_samples,expected_ta,observed_ta,error_steps,result
+0,0,0,0,0,CONCLUYENTE
+2.5,58,10,9,1,CONCLUYENTE
+5,115,19,20,1,CONCLUYENTE

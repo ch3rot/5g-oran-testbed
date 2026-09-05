@@ -1,52 +1,42 @@
-# Escenario 3: Simulación Multiusuario Concurrente con GNU Radio RF Broker
+# Configuración experimental para tres UE
 
-Este escenario valida la capacidad del gNodeB desagregado (srsDU y srsCU) para dar soporte a múltiples terminales móviles (3 UEs) de forma concurrente, utilizando un canal de radiofrecuencia virtual emulado a través de **GNU Radio** como sumador y canalizador de muestras I/Q en el enlace ascendente (Uplink).
+Este directorio conserva la topología propuesta para conectar tres instancias
+de `srsue` a una DU mediante GNU Radio y ZeroMQ. Cada UE dispone de un espacio
+de nombres y de un par de extremos ZeroMQ independiente. El diagrama de flujo
+`scripts/rf_broker.grc` reparte el enlace descendente, introduce retardos por
+rama y combina las señales ascendentes.
 
----
+## Estado de validación
 
-## 1. Estructura de la Topología y Direccionamiento
+La asociación concurrente de los tres UE **no quedó validada**. En el último
+intento, la DU recibió tramas I/Q incompletas y ningún terminal completó el
+registro. Las trazas de ese diagnóstico se eliminaron porque no constituyen
+resultados experimentales.
 
-Múltiples terminales se ejecutan simultáneamente, cada uno aislado en su propio espacio de nombres de red (*network namespace*) para evitar colisiones de enrutamiento y adquirir direccionamiento dinámico del Core 5G (Open5GS):
+El archivo Python generado durante esos intentos también se retiró: no era una
+implementación reproducible del transporte REQ/REP utilizado por srsRAN. El
+archivo `.grc` se conserva como fuente editable de la topología, no como prueba
+de una campaña completada.
 
-* **gNodeB DU (srsdu)**: Conectado al broker de GNU Radio (DU TX `tcp://127.0.0.2:2000` \| DU RX `tcp://127.0.0.2:2001`).
-* **UE 1**: Namespace `ue1` \| IP `10.45.1.2` \| Sockets `127.0.0.3:2000` (RX), `127.0.0.3:2001` (TX).
-* **UE 2**: Namespace `ue2` \| IP `10.45.1.3` \| Sockets `127.0.0.4:2000` (RX), `127.0.0.4:2001` (TX).
-* **UE 3**: Namespace `ue3` \| IP `10.45.1.4` \| Sockets `127.0.0.5:2000` (RX), `127.0.0.5:2001` (TX).
+## Configuración conservada
 
-Cada camino de canal en el Broker de GNU Radio tiene configurados retardos y atenuaciones diferenciados simétricos para representar distintas distancias físicas respecto a la antena receptora de la DU (cercano, medio y lejano).
+| Terminal | Espacio de nombres | Extremos ZeroMQ | Retardo propuesto por sentido |
+|---|---|---|---:|
+| UE1 | `ue1` | `127.0.0.3:2000/2001` | 58 muestras |
+| UE2 | `ue2` | `127.0.0.4:2000/2001` | 115 muestras |
+| UE3 | `ue3` | `127.0.0.5:2000/2001` | 173 muestras |
 
----
+La DU utiliza `127.0.0.2:2000/2001`. Las ganancias propuestas son unitarias,
+por lo que el único estímulo previsto es el retardo digital.
 
-## 2. Guía de Ejecución Paso a Paso
+## Trabajo necesario antes de reutilizarla
 
-Para evitar problemas de sincronización física de las muestras y bloqueos en los sockets de ZeroMQ, los componentes deben iniciarse estrictamente en el siguiente orden, utilizando una terminal o pestaña independiente por componente:
+1. Regenerar el broker a partir de `scripts/rf_broker.grc` con una versión
+   compatible de GNU Radio.
+2. Comprobar primero una sola rama y verificar que DU y UE intercambian tramas
+   completas de 23 040 muestras.
+3. Añadir las ramas restantes y confirmar el registro simultáneo de los tres UE.
+4. Solo entonces iniciar la xApp y generar tráfico con `iperf3`.
 
-| Paso | Componente | Comando a Ejecutar | Verificación / Esperar a |
-| :--- | :--- | :--- | :--- |
-| **1** | **Core Open5GS** | `bash shared/scripts/01_start_core.sh scenario_3ue_grc/config/subscribers_grc.csv` | Comprobar que los contenedores estén levantados y saludables. |
-| **2** | **Near-RT RIC** | `bash shared/scripts/02_start_ric.sh` | Esperar a que todos los contenedores (incluyendo `ric_e2mgr`) reporten estado `Healthy`. |
-| **3** | **Unidad Central (srsCU)** | `bash shared/scripts/03_start_cu.sh` | Comprobar que aparezca `N2 setup successful` y `AMF connected`. |
-| **4** | **RF Broker (GNU Radio)** | `python3 scenario_3ue_grc/scripts/rf_broker.py` | Esperar traza `[Broker] GNU Radio flowgraph initialized successfully.` |
-| **5** | **Unidad Distribuida (srsDU)** | `bash scenario_3ue_grc/scripts/05_start_du_grc.sh` | Confirmar las trazas `F1 Setup Response` y `E2 Setup Response`. |
-| **6** | **Namespaces de Red** | `bash scenario_3ue_grc/scripts/06_setup_netns_multi.sh` | Ejecución única e instantánea para habilitar los namespaces locales. |
-| **7.1** | **UE 1** (Terminal 1) | `bash scenario_3ue_grc/scripts/07_start_ue.sh 1` | `RRC Connected` $\rightarrow$ **Mantener esta terminal abierta.** |
-| **7.2** | **UE 2** (Terminal 2) | `bash scenario_3ue_grc/scripts/07_start_ue.sh 2` | `RRC Connected` $\rightarrow$ **Mantener esta terminal abierta.** |
-| **7.3** | **UE 3** (Terminal 3) | `bash scenario_3ue_grc/scripts/07_start_ue.sh 3` | `RRC Connected` $\rightarrow$ **Mantener esta terminal abierta.** |
-| **8** | **xApp de Telemetría** | `bash scenario_1ue/scripts/08_start_xapp.sh` | Visualización en tiempo real del reporte de 3 UEs con RSRP, volumen DL y Timing Advance. |
-
----
-
-## 3. Notas Técnicas y Resolución de Problemas
-
-### Concurrencia Obligatoria
-Los UEs deben iniciarse y **mantenerse en ejecución al mismo tiempo**. Si se detiene una instancia de un UE antes de ejecutar la otra, la emulación del broker no podrá consolidar los reportes agregados ni se podrá verificar la planificación MAC concurrente.
-
-### Bloqueo de Sockets de ZeroMQ
-Si los terminales fallan en conectar tras un reinicio rápido, es probable que existan sockets huérfanos o buffers de ZeroMQ con datos acumulados. Ejecute `shared/scripts/stop_all.sh` para matar todos los procesos en segundo plano de srsRAN y contenedores Docker, espere unos segundos, y reinicie en el orden especificado.
-
-### Tráfico de Datos
-Para generar tráfico de bajada hacia los UEs y forzar al planificador de la DU a repartir PRBs, puede emplear el script de tráfico provisto:
-```bash
-# Iniciar iPerf3 en enlace descendente hacia UE 1 por 60 segundos a 10 Mbps
-shared/scripts/traffic/iperf_dl.sh ue1 60 10M
-```
+Los CSV de abonados reales y cualquier salida bajo `results/` son locales y no
+se versionan.
